@@ -20,6 +20,8 @@ npm run dev            # API :3000, front :5173 (proxy /api)
 npm run lint && npm run typecheck && npm test && npm run build
 ```
 
+Dans Docker, en local : `docker compose -f docker-compose.dev.yml up --build` (http://localhost:3000). Les données vivent dans `./data` (base `data/accmaps.db`, GPX dans `data/gpx/`), consultables avec `sqlite3 -readonly data/accmaps.db`.
+
 En production, l'API sert aussi le build du front (`WEB_DIST`) : un seul conteneur, pas de CORS.
 
 ## Secrets
