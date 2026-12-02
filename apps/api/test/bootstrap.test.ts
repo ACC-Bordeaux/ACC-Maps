@@ -99,9 +99,10 @@ describe('super admin au démarrage', () => {
       expect(() => loadConfig({ SUPERADMIN_PASSWORD: SA.password })).toThrow('SUPERADMIN_EMAIL');
     });
     it('refuse un mot de passe trop court sans l’afficher', () => {
-      expect(() =>
-        loadConfig({ SUPERADMIN_EMAIL: SA.email, SUPERADMIN_PASSWORD: 'court' }),
-      ).toThrow(/SUPERADMIN_PASSWORD$/);
+      const attempt = () =>
+        loadConfig({ SUPERADMIN_EMAIL: SA.email, SUPERADMIN_PASSWORD: 'court' });
+      expect(attempt).toThrow('SUPERADMIN_PASSWORD (au moins 12 caractères)');
+      expect(attempt).not.toThrow(/court/);
     });
     it('traite les variables vides comme absentes (compose)', () => {
       const c = loadConfig({

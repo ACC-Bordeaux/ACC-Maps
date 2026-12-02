@@ -9,6 +9,15 @@ packages/shared  Types partagés API/front
 deploy/          docker-compose de prod (chaussette)
 ```
 
+## Lancer l'appli en local (Docker)
+
+```sh
+docker compose -f docker-compose.dev.yml up -d --build   # http://localhost:3000, espace admin sur /admin
+docker compose -f docker-compose.dev.yml down            # arrêter
+```
+
+Les données de dev sont dans `./data-dev` (versionné). Pour créer un super admin au démarrage, renseigner `SUPERADMIN_EMAIL` et `SUPERADMIN_PASSWORD` dans un `.env` à la racine (voir `.env.example`). Détails plus bas et dans `AGENTS.md`.
+
 ## Développement
 
 Prérequis : Node 26 (LTS) (`nvm use`).

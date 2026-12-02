@@ -17,7 +17,7 @@ const schema = z
     GPX_DIR: z.string().min(1).default('./data/gpx'),
     WEB_DIST: z.string().optional(),
     /** Secret de signature des sessions (≥ 32 caractères). Obligatoire en production. */
-    BETTER_AUTH_SECRET: optional(z.string().min(32)),
+    BETTER_AUTH_SECRET: optional(z.string().min(32, 'au moins 32 caractères')),
     /** URL publique de l'app, sert à valider l'origine des requêtes. Obligatoire en production. */
     BETTER_AUTH_URL: optional(z.url()),
     /** Origines autorisées en plus de BETTER_AUTH_URL, séparées par des virgules (front Vite en dev). */
@@ -32,7 +32,7 @@ const schema = z
       ),
     /** Super admin créé au démarrage s'il n'existe pas : e-mail et mot de passe vont ensemble. */
     SUPERADMIN_EMAIL: optional(z.email()),
-    SUPERADMIN_PASSWORD: optional(z.string().min(12)),
+    SUPERADMIN_PASSWORD: optional(z.string().min(12, 'au moins 12 caractères')),
     SUPERADMIN_NAME: z.string().trim().min(1).default('Super admin'),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
@@ -61,8 +61,11 @@ export type Config = z.infer<typeof schema>;
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = schema.safeParse(env);
   if (!parsed.success) {
-    const keys = parsed.error.issues.map((i) => i.path.join('.')).join(', ');
-    throw new Error(`Configuration invalide : ${keys}`);
+    // Clé + motif, jamais la valeur reçue (les messages de Zod n'en contiennent pas)
+    const problems = parsed.error.issues
+      .map((i) => `${i.path.join('.')} (${i.message})`)
+      .join(', ');
+    throw new Error(`Configuration invalide : ${problems}`);
   }
   return parsed.data;
 }
