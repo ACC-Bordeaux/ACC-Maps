@@ -13,7 +13,7 @@ import {
   simplify,
   suggestCreneaux,
   toDirection,
-} from '../src/parcours/gpx.js';
+} from '../src/parcours/domain/gpx.js';
 
 /** Boucle d'environ 20 km : cercle de rayon 3,2 km autour de Bordeaux, départ vers l'est, altitude en vague. */
 function gpxLoop({ withEle = true, points = 360, closed = true } = {}): string {
