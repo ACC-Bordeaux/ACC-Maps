@@ -1,6 +1,7 @@
 # Lancement local dans Docker : `docker compose -f docker-compose.dev.yml up --build`
-# Les données (base SQLite + fichiers GPX) sont dans ./data, lisibles depuis le Mac :
-#   sqlite3 -readonly data/accmaps.db
+# Les données (base SQLite + fichiers GPX) sont dans ./data-dev, versionné : c'est la base de dev partagée.
+# Lisible depuis le Mac : sqlite3 -readonly data-dev/accmaps.db
+# Voir « Base de dev versionnée » dans AGENTS.md avant de commiter ce dossier.
 services:
   accmaps:
     build: .
@@ -8,5 +9,14 @@ services:
     container_name: accmaps-local
     ports:
       - '3000:3000'
+    environment:
+      # L'image tourne en NODE_ENV=production : un secret est exigé. Valeur de repli propre à la base de dev
+      # partagée (ses sessions sont signées avec) ; surchargeable via BETTER_AUTH_SECRET dans le shell.
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-dev-only-secret-for-the-shared-dev-database}
+      BETTER_AUTH_URL: http://localhost:3000
+      # Super admin créé au démarrage s'il n'existe pas : valeurs lues dans le .env de la racine (ou le shell)
+      SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL:-}
+      SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:-}
+      SUPERADMIN_NAME: ${SUPERADMIN_NAME:-Super admin}
     volumes:
-      - ./data:/data
+      - ./data-dev:/data

@@ -5,6 +5,8 @@ build/
 coverage/
 data/
 *.db
+# Exception : la base de dev partagée (le -wal et le -shm restent ignorés)
+!data-dev/accmaps.db
 *.db-shm
 *.db-wal
 .env

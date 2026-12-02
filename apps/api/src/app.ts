@@ -8,6 +8,8 @@ import type { Db } from './db.js';
 import { createParcoursService } from './parcours/application/parcours-service.js';
 import { FsGpxStorage } from './parcours/infrastructure/fs-gpx-storage.js';
 import { SqliteParcoursRepository } from './parcours/infrastructure/sqlite-parcours-repository.js';
+import { createAuth } from './auth/auth.js';
+import { authRoutes, createSessionGuard } from './auth/http.js';
 import { parcoursRoutes } from './parcours/http/routes.js';
 
 export const VERSION = process.env.APP_VERSION ?? 'dev';
@@ -36,7 +38,12 @@ export async function buildApp(config: Config, db: Db): Promise<FastifyInstance>
     repo: new SqliteParcoursRepository(db),
     storage: new FsGpxStorage(config.GPX_DIR),
   });
-  await app.register(parcoursRoutes, { service: parcours });
+  const auth = createAuth(config, db);
+  await app.register(authRoutes, { auth });
+  await app.register(parcoursRoutes, {
+    service: parcours,
+    guard: createSessionGuard(auth, config),
+  });
 
   const webDist = config.WEB_DIST ? resolve(config.WEB_DIST) : undefined;
   if (webDist && existsSync(webDist)) {

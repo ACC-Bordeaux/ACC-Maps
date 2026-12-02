@@ -1,3 +1,5 @@
+import { goto } from '$app/navigation';
+import { resolve } from '$app/paths';
 import type {
   ApiError,
   GpxAnalysis,
@@ -24,6 +26,12 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     throw new ApiRequestError('Serveur injoignable. Vérifiez la connexion et réessayez.', 0, null);
   }
   const body: unknown = await res.json().catch(() => null);
+  if (res.status === 401) {
+    // Session expirée : retour à la connexion, puis sur la page courante
+    const back = encodeURIComponent(location.pathname);
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() + paramètre de requête
+    void goto(`${resolve('/login')}?redirect=${back}`);
+  }
   if (!res.ok) {
     const err = body as ApiError | null;
     throw new ApiRequestError(err?.error ?? `Erreur ${res.status}`, res.status, err);

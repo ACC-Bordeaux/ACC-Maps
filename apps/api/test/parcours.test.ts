@@ -1,10 +1,6 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readdirSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildApp } from '../src/app.js';
-import { loadConfig } from '../src/config.js';
-import { migrate, openDb } from '../src/db.js';
+import { authed, createTestApp, login } from './helpers.js';
 import {
   bearingDeg,
   classifyRelief,
@@ -89,24 +85,17 @@ describe('API parcours', () => {
   });
 
   async function setup() {
-    const dir = mkdtempSync(join(tmpdir(), 'accmaps-gpx-'));
-    const config = loadConfig({ NODE_ENV: 'test', DATABASE_PATH: ':memory:', GPX_DIR: dir });
-    const db = openDb(':memory:');
-    migrate(db);
-    const app = await buildApp(config, db);
-    cleanups.push(
-      () => app.close(),
-      () => db.close(),
-      () => rmSync(dir, { recursive: true, force: true }),
-    );
-    return { app, dir };
+    const t = await createTestApp();
+    cleanups.push(t.close);
+    const api = authed(t.app, await login(t.app));
+    return { app: t.app, api, dir: t.dir };
   }
   const meta = JSON.stringify({ name: 'Boucle test', pratique: 'route', creneaux: ['mer_longue'] });
   const file = (content = gpxLoop()) => ({ name: '08112026_route_20km_80d.gpx', content });
 
   it('analyse : renvoie stats, tracé, profil et suggestions sans rien stocker', async () => {
-    const { app, dir } = await setup();
-    const res = await app.inject({
+    const { api, dir } = await setup();
+    const res = await api({
       method: 'POST',
       url: '/api/admin/parcours/analyse',
       ...(await multipart({}, file())),
@@ -129,8 +118,8 @@ describe('API parcours', () => {
   });
 
   it('analyse : fichier sans altitude et trace ouverte', async () => {
-    const { app } = await setup();
-    const res = await app.inject({
+    const { api } = await setup();
+    const res = await api({
       method: 'POST',
       url: '/api/admin/parcours/analyse',
       ...(await multipart({}, file(gpxLoop({ withEle: false, points: 36, closed: false })))),
@@ -148,8 +137,8 @@ describe('API parcours', () => {
     ['pas un GPX', '<html><body/></html>'],
     ['trace vide', '<gpx><trk><trkseg/></trk></gpx>'],
   ])('analyse : refuse %s (422)', async (_n, content) => {
-    const { app } = await setup();
-    const res = await app.inject({
+    const { api } = await setup();
+    const res = await api({
       method: 'POST',
       url: '/api/admin/parcours/analyse',
       ...(await multipart({}, file(content))),
@@ -159,8 +148,8 @@ describe('API parcours', () => {
   });
 
   it('analyse : 400 sans fichier', async () => {
-    const { app } = await setup();
-    const res = await app.inject({
+    const { api } = await setup();
+    const res = await api({
       method: 'POST',
       url: '/api/admin/parcours/analyse',
       ...(await multipart({ meta })),
@@ -169,9 +158,9 @@ describe('API parcours', () => {
   });
 
   it('création : stocke le GPX sur disque, liste et relit le parcours', async () => {
-    const { app, dir } = await setup();
+    const { api, dir } = await setup();
     const content = gpxLoop();
-    const res = await app.inject({
+    const res = await api({
       method: 'POST',
       url: '/api/admin/parcours',
       ...(await multipart({ meta }, file(content))),
@@ -192,16 +181,16 @@ describe('API parcours', () => {
     expect(files).toHaveLength(1);
     expect(files[0]).toMatch(/^[0-9a-f-]{36}\.gpx$/); // jamais le nom d'origine
 
-    const list = (await app.inject('/api/admin/parcours')).json();
+    const list = (await api('/api/admin/parcours')).json();
     expect(list.parcours).toHaveLength(1);
     expect(list.parcours[0]).not.toHaveProperty('track');
-    const one = (await app.inject('/api/admin/parcours/1')).json();
+    const one = (await api('/api/admin/parcours/1')).json();
     expect(one.track.length).toBeGreaterThan(10);
-    expect((await app.inject('/api/admin/parcours/99')).statusCode).toBe(404);
-    expect((await app.inject('/api/admin/parcours/abc')).statusCode).toBe(404);
+    expect((await api('/api/admin/parcours/99')).statusCode).toBe(404);
+    expect((await api('/api/admin/parcours/abc')).statusCode).toBe(404);
 
     // le nom proposé pour le suivant avance
-    const next = await app.inject({
+    const next = await api({
       method: 'POST',
       url: '/api/admin/parcours/analyse',
       ...(await multipart({}, file())),
@@ -210,9 +199,9 @@ describe('API parcours', () => {
   });
 
   it('création : refuse un doublon (409) sans écrire de second fichier', async () => {
-    const { app, dir } = await setup();
+    const { api, dir } = await setup();
     const send = async () =>
-      app.inject({
+      api({
         method: 'POST',
         url: '/api/admin/parcours',
         ...(await multipart({ meta }, file())),
@@ -230,8 +219,8 @@ describe('API parcours', () => {
     ['pratique inconnue', JSON.stringify({ name: 'x', pratique: 'vélo', creneaux: [] })],
     ['créneau inconnu', JSON.stringify({ name: 'x', pratique: 'route', creneaux: ['nuit'] })],
   ])('création : refuse des infos invalides (%s)', async (_n, m) => {
-    const { app, dir } = await setup();
-    const res = await app.inject({
+    const { api, dir } = await setup();
+    const res = await api({
       method: 'POST',
       url: '/api/admin/parcours',
       ...(await multipart(m ? { meta: m } : {}, file())),
@@ -241,8 +230,8 @@ describe('API parcours', () => {
   });
 
   it('création : un GPX invalide n’écrit rien sur disque', async () => {
-    const { app, dir } = await setup();
-    const res = await app.inject({
+    const { api, dir } = await setup();
+    const res = await api({
       method: 'POST',
       url: '/api/admin/parcours',
       ...(await multipart({ meta }, file('<gpx/>'))),
@@ -252,8 +241,8 @@ describe('API parcours', () => {
   });
 
   it('refuse un fichier de plus de 10 Mo (413)', async () => {
-    const { app } = await setup();
-    const res = await app.inject({
+    const { api } = await setup();
+    const res = await api({
       method: 'POST',
       url: '/api/admin/parcours/analyse',
       ...(await multipart({}, file(`<gpx>${' '.repeat(10 * 1024 * 1024 + 10)}</gpx>`))),

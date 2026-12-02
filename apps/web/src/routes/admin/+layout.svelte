@@ -1,7 +1,14 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  let { children } = $props();
+  import { authClient } from '../../lib/auth-client.js';
+  let { children, data } = $props();
+
+  async function logout() {
+    await authClient.signOut();
+    await goto(resolve('/login'));
+  }
 
   const items = [
     {
@@ -44,6 +51,11 @@
         </a>
       {/each}
     </nav>
+    <div class="user">
+      <span class="who">{data.user.name}</span>
+      <span class="mail">{data.user.email}</span>
+      <button type="button" onclick={logout}>Se déconnecter</button>
+    </div>
   </aside>
   <main>{@render children()}</main>
 </div>
@@ -100,6 +112,37 @@
     background: #fff;
     color: var(--bleu-profond);
     font-weight: 700;
+  }
+  .user {
+    margin-top: auto;
+    padding: 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.12);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+  .who {
+    font-weight: 700;
+    font-size: 13px;
+  }
+  .mail {
+    font-size: 12px;
+  }
+  .user button {
+    margin-top: 6px;
+    align-self: flex-start;
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: 20px;
+    border: 1px solid var(--bleu-clair);
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
   }
   main {
     flex: 999 1 560px;
