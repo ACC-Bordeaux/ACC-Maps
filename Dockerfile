@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 FROM node:26-bookworm-slim AS build
-# Toolchain pour compiler better-sqlite3 si aucun binaire précompilé ne correspond à l'architecture
+# Toolchain to compile better-sqlite3 when no prebuilt binary matches the architecture
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY package.json package-lock.json ./

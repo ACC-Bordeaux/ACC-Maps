@@ -10,7 +10,7 @@
   }: { track: LatLon[]; label: string; cursor?: LatLon | null } = $props();
   let el: HTMLDivElement;
   let map: L.Map | undefined;
-  // Point suivi : suit le survol du profil altimétrique
+  // Cursor marker: follows the hover on the elevation profile
   let cursorMarker: L.CircleMarker | undefined;
 
   $effect(() => {

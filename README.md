@@ -23,7 +23,7 @@ Prérequis : Docker. C'est le moyen le plus simple d'avoir l'appli complète (AP
 
    ```sh
    SUPERADMIN_EMAIL=vous@example.org
-   SUPERADMIN_PASSWORD=<12 caractères minimum>
+   SUPERADMIN_PASSWORD=<at least 12 characters>
    ```
 
    Le mot de passe doit faire **12 caractères minimum**, sinon l'API refuse de démarrer et le conteneur s'arrête aussitôt. Le compte est créé au démarrage dans une base **locale non versionnée** : personne d'autre ne le voit.
@@ -42,7 +42,7 @@ Arrêter : `docker compose -f docker-compose.dev.yml down`.
 
 - Le super admin est créé au démarrage **s'il n'existe pas** et n'est jamais modifié ensuite : changer le mot de passe dans le `.env` n'a pas d'effet sur un compte existant (voir `AGENTS.md`). Pour repartir de zéro : arrêter l'appli, supprimer `data-local/auth.db*`, relancer.
 - **Deux bases** : les parcours et leurs GPX sont dans `data-dev/` (**versionné**, base de dev partagée, sans aucun compte) ; les comptes et sessions sont dans `data-local/` (**jamais versionné**). Lire la section « Deux bases de données » de `AGENTS.md` avant de commiter `data-dev/`. Consultation : `sqlite3 -readonly data-dev/accmaps.db`.
-- **Le site ne répond pas ?** `docker compose -f docker-compose.dev.yml logs` : une erreur `Configuration invalide : …` indique la variable à corriger. Sans `SUPERADMIN_*` dans le `.env`, l'appli démarre mais aucun compte n'existe : impossible de se connecter.
+- **Le site ne répond pas ?** `docker compose -f docker-compose.dev.yml logs` : une erreur `Invalid configuration: …` indique la variable à corriger. Sans `SUPERADMIN_*` dans le `.env`, l'appli démarre mais aucun compte n'existe : impossible de se connecter.
 
 ## Développement
 

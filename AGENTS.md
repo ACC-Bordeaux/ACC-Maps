@@ -2,6 +2,24 @@
 
 Guide pour les agents (et humains) qui travaillent sur ACC Maps : l'appli de parcours vélo de l'ACC Bordeaux. Les décisions ci-dessous ont été prises avec le mainteneur : ne pas les remettre en cause sans le demander. Le README couvre l'installation et le déploiement ; ce fichier garde ce qui n'est pas évident.
 
+## Langue du code et vocabulaire
+
+**Tout le code est écrit en anglais** : identifiants (variables, fonctions, types, fichiers, dossiers), commentaires, messages de log et de CLI, noms et titres de tests, schéma de base de données (tables, colonnes, valeurs énumérées), routes et champs JSON de l'API, commentaires des fichiers de config (`.env.example`, compose, Dockerfile, workflows, migrations SQL). Pas d'identifiant ni de valeur de donnée en français.
+
+**Ce qui reste en français** : les textes affichés à l'utilisateur (interface, libellés, et les messages `error` renvoyés par l'API que le front affiche tels quels), les formats `fr-FR`, les noms de fichiers GPX du club (convention `08112026_route_82km_813d.gpx`), ainsi que cette documentation (`README.md`, `AGENTS.md`), les messages de commit et les descriptions de PR. Les libellés français d'un identifiant vivent dans une table `*_LABELS` de `packages/shared` (ex. `SLOT_LABELS`), jamais dans la valeur stockée. L'internationalisation viendra plus tard : ne pas disperser de texte français dans la logique.
+
+| Terme métier (français)                      | Identifiant (anglais)    | Valeurs                                                                                                   |
+| -------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------- |
+| parcours (un fichier GPX de la bibliothèque) | `route` / table `routes` |                                                                                                           |
+| pratique                                     | `discipline`             | `road`, `gravel`, `mtb` (affichés Route, Gravel, VTT)                                                     |
+| créneau                                      | `slot` / `slots`         | `wed_short`, `wed_long`, `weekend_short`, `weekend_long` (Mer. courte, Mer. longue, WE courte, WE longue) |
+| relief                                       | `relief`                 | `flat`, `hilly`, `mountainous`                                                                            |
+| sens de l'aller                              | `outboundDirection`      | `N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, `NW`                                                                |
+| sortie (à venir)                             | `outing`                 |                                                                                                           |
+| mappeur                                      | `mapper`                 | rôle `mapper` ; l'autre rôle est `superadmin`                                                             |
+
+Attention au mot « route » : dans ce dépôt, une **`route`** est un parcours de la bibliothèque. Une route HTTP ou SvelteKit s'appelle un _endpoint_ (`routeEndpoints`, `http/endpoints.ts`) ou un _chemin_ (`src/routes/` de SvelteKit n'est qu'un dossier de pages). Les migrations déjà appliquées ne sont pas modifiées, hors commentaires.
+
 ## Commandes
 
 ```sh
@@ -27,20 +45,20 @@ En production, un seul conteneur : l'API sert aussi le build du front (`WEB_DIST
 
 ## Architecture de l'API
 
-Architecture en couches, volontairement simple. Un dossier par module métier, par exemple `apps/api/src/parcours/` :
+Architecture en couches, volontairement simple. Un dossier par module métier, par exemple `apps/api/src/routes/` :
 
 ```
 domain/           logique métier pure (analyse GPX), erreurs métier
-application/      cas d'usage (ParcoursService) et ports (interfaces : dépôt, stockage)
+application/      cas d'usage (RouteService) et ports (interfaces : dépôt, stockage)
 infrastructure/   implémentations des ports : SQLite, disque
 http/             routes Fastify : lecture de la requête, validation Zod, traduction des erreurs en codes HTTP
 ```
 
 - Les dépendances pointent vers l'intérieur : `http` et `infrastructure` → `application` → `domain`. Des règles ESLint (`no-restricted-imports`) l'imposent : `domain` et `application` n'importent ni Fastify, ni SQLite, ni `node:fs`, ni les couches extérieures.
 - `app.ts` est la racine de composition : le seul endroit qui instancie les implémentations concrètes.
-- Les erreurs métier (`GpxError`, `DuplicateParcoursError`, `ParcoursNotFoundError`) sont levées par le domaine et l'application ; seule la couche `http` les traduit (422, 409, 404).
+- Les erreurs métier (`GpxError`, `DuplicateRouteError`, `RouteNotFoundError`) sont levées par le domaine et l'application ; seule la couche `http` les traduit (422, 409, 404).
 - Pas de classe par cas d'usage ni d'entités : un service par module, et les types de `@accmaps/shared` servent de modèle. Ajouter de la structure seulement quand un besoin réel apparaît.
-- Tester les cas d'usage avec des doublures en mémoire (`test/parcours-service.test.ts`) ; garder quelques tests d'intégration via `app.inject` (`test/parcours.test.ts`).
+- Tester les cas d'usage avec des doublures en mémoire (`test/route-service.test.ts`) ; garder quelques tests d'intégration via `app.inject` (`test/routes.test.ts`).
 - Nouveau module = même découpage, nouvelle migration dans `apps/api/migrations/app/NNNN_*.sql` (base de l'app) ou `migrations/auth/` (base d'authentification). Ne jamais modifier une migration déjà appliquée.
 
 ## Authentification (Better Auth)
@@ -48,15 +66,15 @@ http/             routes Fastify : lecture de la requête, validation Zod, tradu
 - **Tout `/admin` (front) et `/api/admin/*` (API) exige une session.** Seuls `/api/health`, `/api/auth/*`, `/login` et l'accueil sont publics.
 - Better Auth, e-mail + mot de passe (≥ 12 caractères), session en cookie (7 jours). Tables `user` (avec `role`), `session`, `account`, `verification` créées par `migrations/auth/0001_auth.sql` (schéma généré avec `getMigrations()`, gardé sous notre système de migrations). Elles vivent dans la **base AUTH**, distincte de la base de l'app (voir « Deux bases de données »).
 - **Pas d'inscription publique** (`disableSignUp`). Les comptes sont créés à la main : `npm run user:create -w @accmaps/api -- <email> <nom>` (mot de passe via `USER_PASSWORD`, sinon généré et affiché une fois). Dans Docker : `docker exec -e USER_PASSWORD=... <conteneur> node apps/api/dist/cli/create-user.js <email> <nom>`.
-- Côté API (`apps/api/src/auth/`) : `auth.ts` (configuration), `http.ts` (routes `/api/auth/*` et **garde de session**). Le garde est un hook `onRequest` du module `parcours` : 401 sans session, avant même de lire un upload ; 403 si une écriture vient d'une origine inconnue (en plus du `SameSite=Lax`). **Tout nouveau module d'admin doit enregistrer ce garde.** Il est injecté depuis `app.ts`, le domaine et l'application ne connaissent pas l'authentification.
+- Côté API (`apps/api/src/auth/`) : `auth.ts` (configuration), `http.ts` (routes `/api/auth/*` et **garde de session**). Le garde est un hook `onRequest` du module `routes` : 401 sans session, avant même de lire un upload ; 403 si une écriture vient d'une origine inconnue (en plus du `SameSite=Lax`). **Tout nouveau module d'admin doit enregistrer ce garde.** Il est injecté depuis `app.ts`, le domaine et l'application ne connaissent pas l'authentification.
 - Côté front : `lib/auth-client.ts` (client Svelte), `routes/admin/+layout.ts` redirige vers `/login?redirect=…` sans session (le chemin de retour est limité à `/admin…`), `lib/api.ts` renvoie vers la connexion sur un 401 (session expirée).
 - **Configuration** : `BETTER_AUTH_SECRET` (≥ 32 caractères) et `BETTER_AUTH_URL` sont **obligatoires en production** (l'API refuse de démarrer sans). Hors production, des valeurs de repli sont utilisées. `TRUSTED_ORIGINS` (défaut `http://localhost:5173`, le front Vite). Chaque environnement a son propre secret, jamais dans le dépôt.
 - **Un seul mécanisme de compte initial : `SUPERADMIN_EMAIL` + `SUPERADMIN_PASSWORD`** (≥ 12 caractères, toujours ensemble ; `SUPERADMIN_NAME` optionnel). Au démarrage, `auth/bootstrap.ts` (`ensureSuperAdmin`, appelé par `server.ts`) crée ce compte de rôle `superadmin` dans la base AUTH **s'il n'existe pas**. Chaque développeur le renseigne dans **son** `.env` local (voir `.env.example`) et redémarre ; sur chaussette et en prod, on le saisit **à la main** dans le `.env` de l'hôte. Pas de secrets GitHub (GitHub ne permet pas de relire un secret, et le déploiement est pull-based). Chaque environnement a ses propres identifiants. Il n'existe **aucun compte par défaut ni mot de passe publié dans le dépôt**.
-- **Idempotence** : un compte existant avec le même e-mail n'est jamais modifié (ni mot de passe, ni rôle) : changer le mot de passe dans le `.env` n'a aucun effet ; supprimer la ligne `user` de la base AUTH (et son `account`) pour le recréer. Le rôle est la colonne `user.role` (`mappeur` par défaut) ; aucune route ne distingue encore les rôles.
+- **Idempotence** : un compte existant avec le même e-mail n'est jamais modifié (ni mot de passe, ni rôle) : changer le mot de passe dans le `.env` n'a aucun effet ; supprimer la ligne `user` de la base AUTH (et son `account`) pour le recréer. Le rôle est la colonne `user.role` (`mapper` par défaut) ; aucune route ne distingue encore les rôles.
 - Tests : `test/helpers.ts` crée une app avec un compte et une session ; `test/auth.test.ts` couvre 401, cookie forgé, origine inconnue, inscription fermée, déconnexion ; `test/bootstrap.test.ts` couvre le super admin et la validation de sa configuration ; `test/databases.test.ts` verrouille la séparation des deux bases.
 - Prévu plus tard : connexion Slack (secrets `SLACK_CLIENT_ID` / `SLACK_CLIENT_SECRET` dans le `.env` de l'hôte).
 
-## Parcours et fichiers GPX
+## Parcours (routes) et fichiers GPX
 
 - Le GPX est stocké **tel quel sur disque** dans `GPX_DIR` (`/data/gpx` en Docker, même volume que la base), sous un nom généré `<uuid>.gpx`. Le nom d'origine n'entre jamais dans un chemin (il reste en base, pour l'affichage).
 - La base ne contient pas le fichier : métadonnées saisies, valeurs calculées, tracé simplifié (≤ 400 points), miniature (≤ 60 points), profil altimétrique (200 points). La liste et l'aperçu ne relisent donc jamais le GPX.
@@ -64,21 +82,21 @@ http/             routes Fastify : lecture de la requête, validation Zod, tradu
 - Base et fichiers se sauvegardent ensemble : tout `/data`.
 - En local, `npm run dev` écrit dans `apps/api/data/` (non versionné, base de l'app **et** `auth.db`) ; le Docker de dev utilise `data-dev/` pour la base de l'app (versionné) et `data-local/` pour la base AUTH (non versionné), voir ci-dessous.
 - Changer l'algorithme de calcul (relief, simplification) ne met pas la base à jour : il faudra un script qui relit les GPX.
-- Flux d'ajout : `POST /api/admin/parcours/analyse` (lit le GPX, ne stocke rien) → formulaire → `POST /api/admin/parcours` (multipart : champ `meta` JSON **avant** le champ `file`, puis le fichier).
+- Flux d'ajout : `POST /api/admin/routes/analyse` (lit le GPX, ne stocke rien) → formulaire → `POST /api/admin/routes` (multipart : champ `meta` JSON **avant** le champ `file`, puis le fichier).
 
 ### Règles de calcul (hypothèses déduites des maquettes, à valider avec le club)
 
 - D+ : hystérésis de 3 m (le bruit GPS/baro en dessous est ignoré). Sans altitude (moins de 90 % de points), D+ et relief restent `null`.
-- Relief : D+/km < 7 = plat, < 18 = vallonné, sinon montagneux.
-- Créneaux suggérés : < 50 km mer. courte, < 70 mer. longue, < 90 WE courte, ≤ 130 WE longue, au-delà hors catégorie. Le mappeur peut cocher autre chose.
+- `relief` : D+/km < 7 = `flat`, < 18 = `hilly`, sinon `mountainous`.
+- Créneaux (`slots`) suggérés : < 50 km `wed_short`, < 70 `wed_long`, < 90 `weekend_short`, ≤ 130 `weekend_long`, au-delà aucun (hors catégorie). Le mappeur peut cocher autre chose.
 - Boucle : départ et arrivée à moins de 300 m. Sens de l'aller : cap vers le point à ~10 % du parcours (3 km max), rose des vents à 8 directions.
-- Pratique : devinée depuis le nom de fichier (`..._route_...`, `gravel`, `vtt`), sinon **Route** par défaut.
+- `discipline` : devinée depuis le nom de fichier (`..._route_...` → `road`, `gravel`, `vtt` → `mtb`), sinon **`road`** par défaut.
 
 ## Front (SvelteKit 3, Svelte 5)
 
 - Svelte 5 avec runes (`$state`, `$derived`, `$effect`, `$props`).
 - SvelteKit 3 : pas de `svelte.config.js` (options dans le plugin `sveltekit({...})` de Vite) et **pas d'alias `$lib`** : imports relatifs. Les liens et `goto` passent par `resolve()` de `$app/paths` (règle ESLint `svelte/no-navigation-without-resolve`).
-- Routes admin : `/admin/parcours` (liste) et `/admin/parcours/nouveau` (ajout). Pas d'authentification pour l'instant : à protéger avant toute exposition publique.
+- Pages admin : `/admin/routes` (liste) et `/admin/routes/new` (ajout), protégées par la session (voir « Authentification »).
 - Carte : Leaflet avec les tuiles OpenStreetMap (attribution affichée, conforme à la politique d'usage pour un faible volume). Prévoir un fournisseur de tuiles dédié si l'usage grossit.
 - Survol du profil altimétrique : le point sur la carte est placé par proportion de la distance sur le tracé simplifié, sans coordonnées dans le profil.
 - Accessibilité : vrais `<button>`, `<a>`, `<label>`, `aria-label` sur les graphiques, focus visible, cibles ≥ 44 px.
@@ -98,7 +116,7 @@ L'API ouvre **deux bases SQLite distinctes**, chacune avec ses migrations et sa 
 
 | Base                   | Contenu                                 | Migrations         | Config                                                              | Versionnée en dev          |
 | ---------------------- | --------------------------------------- | ------------------ | ------------------------------------------------------------------- | -------------------------- |
-| **App** (`accmaps.db`) | parcours, métadonnées, tracés           | `migrations/app/`  | `DATABASE_PATH`                                                     | **oui** : `data-dev/`      |
+| **App** (`accmaps.db`) | routes (parcours), métadonnées, tracés  | `migrations/app/`  | `DATABASE_PATH`                                                     | **oui** : `data-dev/`      |
 | **AUTH** (`auth.db`)   | comptes, mots de passe hachés, sessions | `migrations/auth/` | `AUTH_DATABASE_PATH` (défaut : `auth.db` à côté de `DATABASE_PATH`) | **jamais** : `data-local/` |
 
 Pourquoi : la base de dev partagée ne doit contenir aucune donnée sensible (hash de mot de passe, sessions) et ne doit pas changer à chaque connexion. Il n'y a pas de clé étrangère entre les deux bases (impossible en SQLite) : si on référence un jour un utilisateur depuis les parcours (« créé par »), ce sera un identifiant simple, sans contrainte. `test/databases.test.ts` vérifie qu'aucune table de compte n'existe dans la base de l'app.

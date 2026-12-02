@@ -1,34 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import type { Parcours } from '@accmaps/shared';
-import type {
-  GpxStorage,
-  NewParcours,
-  ParcoursRepository,
-} from '../src/parcours/application/ports.js';
-import { createParcoursService } from '../src/parcours/application/parcours-service.js';
-import {
-  DuplicateParcoursError,
-  GpxError,
-  ParcoursNotFoundError,
-} from '../src/parcours/domain/errors.js';
+import type { Route } from '@accmaps/shared';
+import type { GpxStorage, NewRoute, RouteRepository } from '../src/routes/application/ports.js';
+import { createRouteService } from '../src/routes/application/route-service.js';
+import { DuplicateRouteError, GpxError, RouteNotFoundError } from '../src/routes/domain/errors.js';
 
-/** Cas d'usage testés sans HTTP, sans SQLite ni disque : uniquement des doublures en mémoire. */
+/** Use cases tested without HTTP, SQLite or disk: in-memory fakes only. */
 function setup(opts: { failCreate?: boolean } = {}) {
-  const rows: Array<NewParcours & { id: number }> = [];
+  const rows: Array<NewRoute & { id: number }> = [];
   const files = new Map<string, Buffer>();
-  const repo: ParcoursRepository = {
+  const repo: RouteRepository = {
     nextNumber: () => rows.length + 1,
     findByHash(sha) {
       const r = rows.find((x) => x.fileSha256 === sha);
       return r && { id: r.id, name: r.meta.name };
     },
     list: () => [],
-    get: (id) => rows.find((r) => r.id === id) as unknown as Parcours | undefined,
+    get: (id) => rows.find((r) => r.id === id) as unknown as Route | undefined,
     create(data) {
-      if (opts.failCreate) throw new Error('base indisponible');
+      if (opts.failCreate) throw new Error('database unavailable');
       const row = { ...data, id: rows.length + 1 };
       rows.push(row);
-      return row as unknown as Parcours;
+      return row as unknown as Route;
     },
   };
   let n = 0;
@@ -42,7 +34,7 @@ function setup(opts: { failCreate?: boolean } = {}) {
       files.delete(key);
     },
   };
-  return { service: createParcoursService({ repo, storage }), rows, files };
+  return { service: createRouteService({ repo, storage }), rows, files };
 }
 
 const gpx = (extra = 0) => {
@@ -52,17 +44,17 @@ const gpx = (extra = 0) => {
   }).join('');
   return Buffer.from(`<gpx><trk><trkseg>${pts}</trkseg></trk></gpx>`);
 };
-const meta = { name: 'Test', pratique: 'route' as const, creneaux: [] };
+const meta = { name: 'Test', discipline: 'road' as const, slots: [] };
 
-describe('ParcoursService', () => {
-  it('analyse propose le nom suivant et ne stocke rien', () => {
+describe('RouteService', () => {
+  it('analyse suggests the next name and stores nothing', () => {
     const { service, files } = setup();
     const a = service.analyse({ content: gpx(), fileName: 'a_gravel_x.gpx' });
-    expect(a.suggestions).toMatchObject({ name: 'Parcours 001', pratique: 'gravel' });
+    expect(a.suggestions).toMatchObject({ name: 'Parcours 001', discipline: 'gravel' });
     expect(files.size).toBe(0);
   });
 
-  it('create stocke le fichier puis enregistre, avec miniature ≤ 60 points', async () => {
+  it('create stores the file then saves, with a thumbnail of at most 60 points', async () => {
     const { service, rows, files } = setup();
     await service.create({ content: gpx(), fileName: 'a.gpx' }, meta);
     expect(rows).toHaveLength(1);
@@ -71,24 +63,24 @@ describe('ParcoursService', () => {
     expect(rows[0]!.thumb.length).toBeLessThanOrEqual(60);
   });
 
-  it('create refuse un doublon sans rien écrire', async () => {
+  it('create rejects a duplicate without writing anything', async () => {
     const { service, files } = setup();
     await service.create({ content: gpx(), fileName: 'a.gpx' }, meta);
     await expect(
       service.create({ content: gpx(), fileName: 'b.gpx' }, meta),
-    ).rejects.toBeInstanceOf(DuplicateParcoursError);
+    ).rejects.toBeInstanceOf(DuplicateRouteError);
     expect(files.size).toBe(1);
   });
 
-  it('create supprime le fichier si l’enregistrement échoue', async () => {
+  it('create removes the file when saving fails', async () => {
     const { service, files } = setup({ failCreate: true });
     await expect(service.create({ content: gpx(), fileName: 'a.gpx' }, meta)).rejects.toThrow(
-      'base indisponible',
+      'database unavailable',
     );
     expect(files.size).toBe(0);
   });
 
-  it('create propage GpxError avant tout stockage', async () => {
+  it('create propagates GpxError before any storage', async () => {
     const { service, files } = setup();
     await expect(
       service.create({ content: Buffer.from('<gpx/>'), fileName: 'a.gpx' }, meta),
@@ -96,7 +88,7 @@ describe('ParcoursService', () => {
     expect(files.size).toBe(0);
   });
 
-  it('get lève ParcoursNotFoundError', () => {
-    expect(() => setup().service.get(42)).toThrow(ParcoursNotFoundError);
+  it('get throws RouteNotFoundError', () => {
+    expect(() => setup().service.get(42)).toThrow(RouteNotFoundError);
   });
 });

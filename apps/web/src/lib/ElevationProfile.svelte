@@ -9,7 +9,7 @@
   }: {
     profile: ProfilePoint[];
     label: string;
-    /** Position survolée en proportion de la distance (0..1), null quand le survol s'arrête */
+    /** Hovered position as a proportion of the distance (0..1), null when hovering stops */
     onhover?: (fraction: number | null) => void;
   } = $props();
 
@@ -19,7 +19,7 @@
   function move(e: PointerEvent) {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
-    const pt = profile[Math.round(f * (profile.length - 1))]!; // profil échantillonné à pas régulier
+    const pt = profile[Math.round(f * (profile.length - 1))]!; // the profile is sampled at a regular step
     hover = { f, km: pt[0], ele: pt[1] };
     onhover?.(f);
   }

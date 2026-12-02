@@ -4,4 +4,4 @@ export interface HealthResponse {
   db: 'ok' | 'error';
 }
 
-export * from './parcours.js';
+export * from './route.js';

@@ -1,0 +1,108 @@
+/**
+ * Contract shared by the API and the web app for the route library.
+ * A "route" is a GPX route of the club's library (not an HTTP or SvelteKit route).
+ * Values are English identifiers; the *_LABELS maps hold the French text shown in the UI.
+ */
+
+export const DISCIPLINES = ['road', 'gravel', 'mtb'] as const;
+export type Discipline = (typeof DISCIPLINES)[number];
+export const DISCIPLINE_LABELS: Record<Discipline, string> = {
+  road: 'Route',
+  gravel: 'Gravel',
+  mtb: 'VTT',
+};
+
+/** Ride slots a route can suit: Wednesday or weekend, short or long. */
+export const SLOTS = ['wed_short', 'wed_long', 'weekend_short', 'weekend_long'] as const;
+export type Slot = (typeof SLOTS)[number];
+export const SLOT_LABELS: Record<Slot, string> = {
+  wed_short: 'Mer. courte',
+  wed_long: 'Mer. longue',
+  weekend_short: 'WE courte',
+  weekend_long: 'WE longue',
+};
+
+export const RELIEFS = ['flat', 'hilly', 'mountainous'] as const;
+export type Relief = (typeof RELIEFS)[number];
+export const RELIEF_LABELS: Record<Relief, string> = {
+  flat: 'Plat',
+  hilly: 'Vallonné',
+  mountainous: 'Montagneux',
+};
+
+/** 8-point compass rose. */
+export const DIRECTIONS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
+export type Direction = (typeof DIRECTIONS)[number];
+export const DIRECTION_LABELS: Record<Direction, string> = {
+  N: 'Nord',
+  NE: 'Nord-Est',
+  E: 'Est',
+  SE: 'Sud-Est',
+  S: 'Sud',
+  SW: 'Sud-Ouest',
+  W: 'Ouest',
+  NW: 'Nord-Ouest',
+};
+
+/** Track point: [latitude, longitude]. */
+export type LatLon = [number, number];
+/** Profile point: [cumulative distance in km, elevation in m]. */
+export type ProfilePoint = [number, number];
+
+/** Values computed from the GPX file, nothing to type in. */
+export interface GpxStats {
+  distanceM: number;
+  /** null when the file has no elevation data */
+  elevationGainM: number | null;
+  elevationMinM: number | null;
+  elevationMaxM: number | null;
+  relief: Relief | null;
+  outboundDirection: Direction;
+  isLoop: boolean;
+  pointCount: number;
+}
+
+export interface GpxAnalysis extends GpxStats {
+  /** Simplified track for the preview */
+  track: LatLon[];
+  /** Resampled elevation profile; empty without elevation data */
+  profile: ProfilePoint[];
+  suggestions: {
+    name: string;
+    discipline: Discipline | null;
+    slots: Slot[];
+  };
+}
+
+/** Information entered by the mapper. */
+export interface RouteMeta {
+  name: string;
+  discipline: Discipline;
+  slots: Slot[];
+}
+
+export interface RouteSummary extends RouteMeta {
+  id: number;
+  fileName: string;
+  distanceM: number;
+  elevationGainM: number | null;
+  relief: Relief | null;
+  /** Track thumbnail (≤ 60 points) */
+  thumb: LatLon[];
+  createdAt: string;
+}
+
+export interface Route extends RouteSummary, GpxStats {
+  elevationMinM: number | null;
+  elevationMaxM: number | null;
+  track: LatLon[];
+  profile: ProfilePoint[];
+  updatedAt: string;
+}
+
+export interface ApiError {
+  error: string;
+  code?: string;
+  /** Set on a duplicate: the route already in the library with this file */
+  existingId?: number;
+}

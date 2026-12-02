@@ -1,5 +1,5 @@
--- Migration initiale : table de métadonnées applicatives.
--- Les vraies tables (utilisateurs, parcours, traces, sorties) viendront avec le modèle de données.
+-- Initial migration: application metadata table.
+-- The real tables (routes, outings…) come with the data model.
 CREATE TABLE app_meta (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL

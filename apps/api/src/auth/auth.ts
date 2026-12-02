@@ -3,16 +3,16 @@ import type { Config } from '../config.js';
 import type { Db } from '../db.js';
 
 /**
- * Authentification des mappeurs (Better Auth, e-mail + mot de passe, sessions en cookie).
- * Pas d'inscription publique : les comptes sont créés par un administrateur (`npm run user:create`),
- * qui passe `allowSignUp`.
+ * Mapper authentication (Better Auth, email + password, cookie sessions).
+ * No public sign-up: accounts are created by an administrator (`npm run user:create`) or from
+ * SUPERADMIN_* at startup, which pass `allowSignUp`.
  */
 export type Auth = ReturnType<typeof betterAuth>;
 
 export function createAuth(
   config: Config,
   db: Db,
-  /** Réservé aux scripts d'administration : `allowSignUp` ouvre la création de compte, `role` fixe le rôle créé. */
+  /** Administration scripts only: `allowSignUp` opens account creation, `role` sets the created role. */
   opts: { allowSignUp?: boolean; role?: string } = {},
 ): Auth {
   const auth = betterAuth({
@@ -25,13 +25,13 @@ export function createAuth(
       disableSignUp: !opts.allowSignUp,
       minPasswordLength: 12,
     },
-    // 'mappeur' par défaut ; seul le démarrage de l'API crée un 'superadmin' (input: false = jamais fourni par un client)
-    user: { additionalFields: { role: { type: 'string', defaultValue: 'mappeur', input: false } } },
+    // 'mapper' by default; only API startup creates a 'superadmin' (input: false = never supplied by a client)
+    user: { additionalFields: { role: { type: 'string', defaultValue: 'mapper', input: false } } },
     databaseHooks: opts.role
       ? { user: { create: { before: async (user) => ({ data: { ...user, role: opts.role } }) } } }
       : undefined,
-    session: { expiresIn: 60 * 60 * 24 * 7 }, // 7 jours
+    session: { expiresIn: 60 * 60 * 24 * 7 }, // 7 days
   });
-  // Type élargi : le type précis référence better-sqlite3, que tsc ne peut pas nommer dans les .d.ts
+  // Widened type: the precise one references better-sqlite3, which tsc cannot name in .d.ts files
   return auth as unknown as Auth;
 }

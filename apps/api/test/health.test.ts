@@ -24,14 +24,14 @@ describe('GET /api/health', () => {
     return { app, db, authDb };
   }
 
-  it('répond ok quand la base est joignable', async () => {
+  it('returns ok when the database is reachable', async () => {
     const { app } = await setup();
     const res = await app.inject('/api/health');
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ status: 'ok', db: 'ok' });
   });
 
-  it('répond 503 quand la base est fermée', async () => {
+  it('returns 503 when the database is closed', async () => {
     const { app, db } = await setup();
     db.close();
     const res = await app.inject('/api/health');
@@ -39,14 +39,14 @@ describe('GET /api/health', () => {
     expect(res.json()).toMatchObject({ status: 'degraded', db: 'error' });
   });
 
-  it('répond 503 quand la base d’authentification est fermée', async () => {
+  it('returns 503 when the authentication database is closed', async () => {
     const { app, authDb } = await setup();
     authDb.close();
     const res = await app.inject('/api/health');
     expect(res.statusCode).toBe(503);
   });
 
-  it('renvoie 404 JSON sur une route /api inconnue', async () => {
+  it('returns a JSON 404 on an unknown /api path', async () => {
     const { app } = await setup();
     const res = await app.inject('/api/nope');
     expect(res.statusCode).toBe(404);
@@ -54,7 +54,7 @@ describe('GET /api/health', () => {
 });
 
 describe('loadConfig', () => {
-  it('refuse un PORT invalide sans afficher la valeur', () => {
+  it('rejects an invalid PORT without printing the value', () => {
     expect(() => loadConfig({ PORT: 'abc' })).toThrow('PORT');
   });
 });

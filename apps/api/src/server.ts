@@ -4,7 +4,7 @@ import { buildApp } from './app.js';
 import { ensureSuperAdmin } from './auth/bootstrap.js';
 
 const config = loadConfig();
-// Deux bases : l'application (parcours) et l'authentification (comptes, sessions), chacune avec ses migrations
+// Two databases: the application (routes) and authentication (accounts, sessions), each with its own migrations
 const db = openDb(config.DATABASE_PATH);
 const authDb = openDb(config.AUTH_DATABASE_PATH);
 const applied = [
@@ -13,14 +13,15 @@ const applied = [
 ];
 
 const app = await buildApp(config, db, authDb);
-if (applied.length) app.log.info({ applied }, 'migrations appliquées');
+if (applied.length) app.log.info({ applied }, 'migrations applied');
 
-// Un échec ici (ex. base illisible) arrête le démarrage : mieux qu'une appli sans accès admin
+// A failure here (e.g. unreadable database) stops startup: better than an app nobody can sign in to
 const superAdmin = await ensureSuperAdmin(config, authDb);
-if (superAdmin === 'created') app.log.info({ email: config.SUPERADMIN_EMAIL }, 'super admin créé');
+if (superAdmin === 'created')
+  app.log.info({ email: config.SUPERADMIN_EMAIL }, 'super admin created');
 
 const shutdown = async (signal: string) => {
-  app.log.info({ signal }, 'arrêt');
+  app.log.info({ signal }, 'shutting down');
   await app.close();
   db.close();
   authDb.close();

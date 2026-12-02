@@ -5,10 +5,10 @@ build/
 coverage/
 data/
 *.db
-# Base d'authentification de dev (comptes, sessions) : locale à chaque machine, jamais versionnée
+# Dev authentication database (accounts, sessions): local to each machine, never versioned
 data-local/*
 !data-local/.gitkeep
-# Exception : la base de dev partagée (le -wal et le -shm restent ignorés)
+# Exception: the shared dev app database (its -wal and -shm stay ignored)
 !data-dev/accmaps.db
 *.db-shm
 *.db-wal

@@ -1,16 +1,16 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import type { Creneau, GpxAnalysis, Pratique } from '@accmaps/shared';
+  import type { Discipline, GpxAnalysis, Slot } from '@accmaps/shared';
   import {
-    CRENEAUX,
-    CRENEAU_LABELS,
+    DISCIPLINES,
+    DISCIPLINE_LABELS,
     DIRECTION_LABELS,
-    PRATIQUES,
-    PRATIQUE_LABELS,
+    SLOTS,
+    SLOT_LABELS,
     RELIEF_LABELS,
   } from '@accmaps/shared';
-  import { analyseGpx, ApiRequestError, createParcours } from '../../../../lib/api.js';
+  import { analyseGpx, ApiRequestError, createRoute } from '../../../../lib/api.js';
   import { formatKm, formatMeters } from '../../../../lib/format.js';
   import ElevationProfile from '../../../../lib/ElevationProfile.svelte';
   import { trackPosition } from '../../../../lib/geo.js';
@@ -25,9 +25,9 @@
   let dragging = $state(false);
 
   let name = $state('');
-  let pratique = $state<Pratique>('route');
-  let creneaux = $state<Creneau[]>([]);
-  let suggested = $state<Creneau[]>([]);
+  let discipline = $state<Discipline>('road');
+  let slots = $state<Slot[]>([]);
+  let suggested = $state<Slot[]>([]);
 
   let hoverFraction = $state<number | null>(null);
   const cursor = $derived(
@@ -54,11 +54,11 @@
       file = f;
       analysis = a;
       name = a.suggestions.name;
-      pratique = a.suggestions.pratique ?? 'route'; // déduit du nom de fichier, sinon Route
-      creneaux = [...a.suggestions.creneaux];
-      suggested = a.suggestions.creneaux;
+      discipline = a.suggestions.discipline ?? 'road'; // guessed from the file name, otherwise road
+      slots = [...a.suggestions.slots];
+      suggested = a.suggestions.slots;
     } catch (e) {
-      // On garde l'éventuel fichier précédent : une erreur ne vide pas le formulaire
+      // Keep the previous file, if any: an error does not clear the form
       fileError = e instanceof Error ? e.message : String(e);
     } finally {
       analysing = false;
@@ -74,8 +74,8 @@
     if (!file || !analysis || name.trim() === '') return;
     saving = true;
     try {
-      await createParcours(file, { name: name.trim(), pratique, creneaux });
-      await goto(resolve('/admin/parcours'));
+      await createRoute(file, { name: name.trim(), discipline, slots });
+      await goto(resolve('/admin/routes'));
     } catch (err) {
       if (err instanceof ApiRequestError && err.body?.code === 'duplicate') {
         duplicateId = err.body.existingId ?? null;
@@ -92,7 +92,7 @@
 
 <svelte:head><title>Ajouter un parcours · Espace admin ACC</title></svelte:head>
 
-<a class="back" href={resolve('/admin/parcours')}>← Bibliothèque des parcours</a>
+<a class="back" href={resolve('/admin/routes')}>← Bibliothèque des parcours</a>
 <h1>Ajouter un parcours</h1>
 
 <div class="layout">
@@ -150,7 +150,7 @@
             disabled={analysing}
             onchange={(e) => {
               void pick(e.currentTarget.files?.[0]);
-              e.currentTarget.value = ''; // permet de re-choisir le même fichier
+              e.currentTarget.value = ''; // allows choosing the same file again
             }}
           />
         </label>
@@ -188,25 +188,25 @@
       <h2>2 · Infos pour les adhérents</h2>
       <fieldset disabled={!analysis}>
         <div class="field">
-          <label for="nom">Nom du parcours</label>
+          <label for="name">Nom du parcours</label>
           <input
-            id="nom"
+            id="name"
             bind:value={name}
             maxlength="120"
             aria-invalid={nameMissing}
-            aria-describedby={nameMissing ? 'nom-err' : undefined}
+            aria-describedby={nameMissing ? 'name-err' : undefined}
             class:dashed={nameMissing}
           />
-          {#if nameMissing}<span id="nom-err" class="error">Le nom est obligatoire.</span>{/if}
+          {#if nameMissing}<span id="name-err" class="error">Le nom est obligatoire.</span>{/if}
         </div>
 
         <fieldset class="choices">
           <legend>Pratique</legend>
           <div class="row">
-            {#each PRATIQUES as p (p)}
-              <label class="chip" class:on={pratique === p}>
-                <input type="radio" name="pratique" value={p} bind:group={pratique} />
-                {PRATIQUE_LABELS[p]}
+            {#each DISCIPLINES as d (d)}
+              <label class="chip" class:on={discipline === d}>
+                <input type="radio" name="discipline" value={d} bind:group={discipline} />
+                {DISCIPLINE_LABELS[d]}
               </label>
             {/each}
           </div>
@@ -217,16 +217,16 @@
             Convient pour <span class="muted">(suggéré d'après la distance, modifiable)</span>
           </legend>
           <div class="row">
-            {#each CRENEAUX as c (c)}
-              <label class="chip" class:on={creneaux.includes(c)}>
-                <input type="checkbox" value={c} bind:group={creneaux} />
-                {CRENEAU_LABELS[c]}{#if suggested.includes(c)}<span class="sr-only">
+            {#each SLOTS as c (c)}
+              <label class="chip" class:on={slots.includes(c)}>
+                <input type="checkbox" value={c} bind:group={slots} />
+                {SLOT_LABELS[c]}{#if suggested.includes(c)}<span class="sr-only">
                     (suggéré)
                   </span>{/if}
               </label>
             {/each}
           </div>
-          {#if analysis && creneaux.length === 0}
+          {#if analysis && slots.length === 0}
             <span class="muted">Aucun créneau : le parcours sera « hors catégorie ».</span>
           {/if}
         </fieldset>
@@ -236,11 +236,11 @@
     {#if saveError}
       <p class="error box" role="alert">
         {saveError}
-        {#if duplicateId}<a href={resolve('/admin/parcours')}>Voir la bibliothèque</a>{/if}
+        {#if duplicateId}<a href={resolve('/admin/routes')}>Voir la bibliothèque</a>{/if}
       </p>
     {/if}
     <div class="actions">
-      <a class="btn ghost" href={resolve('/admin/parcours')}>Annuler</a>
+      <a class="btn ghost" href={resolve('/admin/routes')}>Annuler</a>
       <button class="btn" type="submit" disabled={!analysis || saving}>
         {saving ? 'Enregistrement…' : 'Enregistrer le parcours'}
       </button>
@@ -426,7 +426,7 @@
     font-size: 13px;
     font-weight: 700;
   }
-  input#nom {
+  input#name {
     height: 44px;
     box-sizing: border-box;
     border-radius: 20px;
@@ -436,7 +436,7 @@
     font-size: 15px;
     color: inherit;
   }
-  input#nom.dashed {
+  input#name.dashed {
     border: 1.5px dashed var(--bleu-profond);
   }
   .row {

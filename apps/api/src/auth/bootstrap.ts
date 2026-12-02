@@ -5,10 +5,10 @@ import { createAuth } from './auth.js';
 export const SUPERADMIN_ROLE = 'superadmin';
 
 /**
- * Crée le super admin décrit par SUPERADMIN_EMAIL / SUPERADMIN_PASSWORD s'il n'existe pas, dans la base AUTH
- * (non versionnée). Idempotent et prudent : un compte existant (même e-mail, casse ignorée) n'est jamais modifié,
- * ni son mot de passe ni son rôle, pour qu'un redémarrage ne puisse ni écraser un changement ni promouvoir
- * un compte ordinaire.
+ * Creates the super admin described by SUPERADMIN_EMAIL / SUPERADMIN_PASSWORD if missing, in the AUTH
+ * database (not versioned). Idempotent and cautious: an existing account (same email, case ignored) is never
+ * modified, neither its password nor its role, so a restart can neither overwrite a change nor promote an
+ * ordinary account.
  */
 export async function ensureSuperAdmin(
   config: Config,
