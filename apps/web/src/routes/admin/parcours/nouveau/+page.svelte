@@ -13,6 +13,7 @@
   import { analyseGpx, ApiRequestError, createParcours } from '../../../../lib/api.js';
   import { formatKm, formatMeters } from '../../../../lib/format.js';
   import ElevationProfile from '../../../../lib/ElevationProfile.svelte';
+  import { trackPosition } from '../../../../lib/geo.js';
   import TrackMap from '../../../../lib/TrackMap.svelte';
 
   const MAX_BYTES = 10 * 1024 * 1024;
@@ -27,6 +28,11 @@
   let pratique = $state<Pratique>('route');
   let creneaux = $state<Creneau[]>([]);
   let suggested = $state<Creneau[]>([]);
+
+  let hoverFraction = $state<number | null>(null);
+  const cursor = $derived(
+    analysis && hoverFraction !== null ? trackPosition(analysis.track, hoverFraction) : null,
+  );
 
   let saving = $state(false);
   let saveError = $state<string | null>(null);
@@ -245,7 +251,7 @@
     <div class="card preview">
       <div class="map">
         {#if analysis}
-          <TrackMap track={analysis.track} label="Aperçu du tracé sur la carte" />
+          <TrackMap track={analysis.track} label="Aperçu du tracé sur la carte" {cursor} />
         {:else}
           <p class="muted placeholder">L'aperçu du tracé apparaît dès que le fichier est lu.</p>
         {/if}
@@ -255,7 +261,11 @@
           <strong class="small">
             Profil · {analysis.elevationMinM} → {analysis.elevationMaxM} m
           </strong>
-          <ElevationProfile profile={analysis.profile} label="Profil altimétrique du parcours" />
+          <ElevationProfile
+            profile={analysis.profile}
+            label="Profil altimétrique du parcours"
+            onhover={(f) => (hoverFraction = f)}
+          />
         {:else if analysis}
           <span class="muted">Pas de profil : le fichier n'a pas d'altitude.</span>
         {/if}

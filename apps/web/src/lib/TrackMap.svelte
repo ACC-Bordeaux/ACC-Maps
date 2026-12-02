@@ -3,11 +3,18 @@
   import 'leaflet/dist/leaflet.css';
   import type { LatLon } from '@accmaps/shared';
 
-  let { track, label }: { track: LatLon[]; label: string } = $props();
+  let {
+    track,
+    label,
+    cursor = null,
+  }: { track: LatLon[]; label: string; cursor?: LatLon | null } = $props();
   let el: HTMLDivElement;
+  let map: L.Map | undefined;
+  // Point suivi : suit le survol du profil altimétrique
+  let cursorMarker: L.CircleMarker | undefined;
 
   $effect(() => {
-    const map = L.map(el, { scrollWheelZoom: false });
+    map = L.map(el, { scrollWheelZoom: false });
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
@@ -21,7 +28,24 @@
       fillOpacity: 1,
     }).addTo(map);
     map.fitBounds(line.getBounds(), { padding: [20, 20] });
-    return () => map.remove();
+    cursorMarker = L.circleMarker(track[0]!, {
+      radius: 8,
+      color: '#04073c',
+      weight: 3,
+      fillColor: '#70b1db',
+      fillOpacity: 1,
+      interactive: false,
+    });
+    return () => {
+      map?.remove();
+      map = cursorMarker = undefined;
+    };
+  });
+
+  $effect(() => {
+    if (!map || !cursorMarker) return;
+    if (cursor) cursorMarker.setLatLng(cursor).addTo(map);
+    else cursorMarker.remove();
   });
 </script>
 
