@@ -59,6 +59,14 @@
   </div>
   <section class="card" aria-label="Liste des parcours">
     <table>
+      <colgroup>
+        <col />
+        <col class="pratique" />
+        <col class="dist" />
+        <col class="deniv" />
+        <col class="creneau" />
+        <col class="date" />
+      </colgroup>
       <thead>
         <tr>
           <th>Parcours</th>
@@ -173,19 +181,36 @@
   }
   table {
     width: 100%;
-    min-width: 860px;
+    min-width: 900px;
+    table-layout: fixed; /* colonnes de données à largeur fixe, « Parcours » prend le reste */
     border-collapse: collapse;
     font-size: 14px;
   }
+  col.pratique {
+    width: 120px;
+  }
+  col.dist {
+    width: 110px;
+  }
+  col.deniv {
+    width: 100px;
+  }
+  col.creneau {
+    width: 150px;
+  }
+  col.date {
+    width: 120px;
+  }
   th {
     text-align: left;
-    padding: 14px 8px;
+    padding: 14px 12px;
     font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.6px;
   }
   td {
-    padding: 10px 8px;
+    padding: 12px;
+    vertical-align: middle;
     border-top: 1px solid var(--voile);
   }
   th:first-child,
@@ -194,16 +219,23 @@
   }
   .num {
     text-align: right;
+    white-space: nowrap;
+    padding-right: 24px;
   }
   .name {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 16px;
+    min-width: 0;
+  }
+  .name > div:last-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .thumb {
     flex: none;
-    width: 64px;
-    height: 44px;
+    width: 96px;
+    height: 60px;
     border-radius: 20px;
     background: var(--voile);
     display: flex;
