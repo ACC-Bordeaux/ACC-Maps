@@ -150,6 +150,22 @@
     padding: 28px 32px 40px;
     box-sizing: border-box;
   }
+  /* Desktop: fixed-height shell; the sidebar (with the signed-in user block) stays put and only the right pane scrolls */
+  @media (min-width: 801px) {
+    .shell {
+      height: 100vh;
+      height: 100dvh;
+      flex-wrap: nowrap;
+    }
+    aside,
+    main {
+      height: 100%;
+      overflow-y: auto;
+    }
+    main {
+      overscroll-behavior: contain;
+    }
+  }
   @media (max-width: 800px) {
     aside {
       max-width: none;

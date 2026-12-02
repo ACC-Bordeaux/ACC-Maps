@@ -15,6 +15,12 @@ export interface RouteService {
   create(file: GpxFile, meta: RouteMeta): Promise<Route>;
   list(): RouteSummary[];
   get(id: number): Route;
+  /** Edits name, discipline and slots. The track itself cannot be changed: delete and re-import instead. */
+  update(id: number, meta: RouteMeta): Route;
+  /** Deletes the route and its GPX file. */
+  delete(id: number): Promise<void>;
+  /** The original GPX file, for download. */
+  getGpx(id: number): Promise<{ content: Buffer; fileName: string }>;
 }
 
 const THUMB_POINTS = 60;
@@ -65,6 +71,25 @@ export function createRouteService(deps: {
       const route = repo.get(id);
       if (!route) throw new RouteNotFoundError();
       return route;
+    },
+
+    update(id, meta) {
+      const route = repo.update(id, meta);
+      if (!route) throw new RouteNotFoundError();
+      return route;
+    },
+
+    async delete(id) {
+      const fileKey = repo.remove(id);
+      if (fileKey === undefined) throw new RouteNotFoundError();
+      // The row is gone; a file that cannot be removed (already missing) must not turn this into an error
+      await storage.remove(fileKey).catch(() => undefined);
+    },
+
+    async getGpx(id) {
+      const file = repo.getFile(id);
+      if (!file) throw new RouteNotFoundError();
+      return { content: await storage.read(file.fileKey), fileName: file.fileName };
     },
   };
 }

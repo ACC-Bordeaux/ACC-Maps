@@ -17,6 +17,9 @@ describe('authentication', () => {
     ['GET', '/api/admin/routes/1'],
     ['POST', '/api/admin/routes'],
     ['POST', '/api/admin/routes/analyse'],
+    ['PATCH', '/api/admin/routes/1'],
+    ['DELETE', '/api/admin/routes/1'],
+    ['GET', '/api/admin/routes/1/gpx'],
   ] as const;
 
   it.each(routes)('%s %s returns 401 without a session', async (method, url) => {

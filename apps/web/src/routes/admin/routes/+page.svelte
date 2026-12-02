@@ -57,7 +57,7 @@
       bind:value={q}
     />
   </div>
-  <section class="card" aria-label="Liste des parcours">
+  <section class="table-card" aria-label="Liste des parcours">
     <table>
       <colgroup>
         <col class="name-col" />
@@ -66,6 +66,7 @@
         <col class="gain-col" />
         <col class="slots-col" />
         <col class="date-col" />
+        <col class="actions-col" />
       </colgroup>
       <thead>
         <tr>
@@ -75,6 +76,7 @@
           <th class="num">D+</th>
           <th>Convient pour</th>
           <th>Ajouté le</th>
+          <th><span class="sr-only">Actions</span></th>
         </tr>
       </thead>
       <tbody>
@@ -113,6 +115,14 @@
                 </span>{/each}
             </td>
             <td>{formatDate(p.createdAt)}</td>
+            <td class="num edit">
+              <a
+                href={resolve('/admin/routes/[id]', { id: String(p.id) })}
+                aria-label="Modifier {p.name}"
+              >
+                Modifier
+              </a>
+            </td>
           </tr>
         {:else}
           <tr><td colspan="6" class="muted none">Aucun résultat pour « {q} ».</td></tr>
@@ -174,7 +184,7 @@
     font-size: 14px;
     color: inherit;
   }
-  .card {
+  .table-card {
     background: #fff;
     border-radius: 16px;
     overflow-x: auto;
@@ -187,22 +197,25 @@
     font-size: 14px;
   }
   col.name-col {
-    width: 32%;
+    width: 30%;
   }
   col.discipline-col {
-    width: 14%;
-  }
-  col.distance-col {
     width: 12%;
   }
+  col.distance-col {
+    width: 11%;
+  }
   col.gain-col {
-    width: 10%;
+    width: 9%;
   }
   col.slots-col {
-    width: 18%;
+    width: 17%;
+  }
+  col.actions-col {
+    width: 9%;
   }
   col.date-col {
-    width: 14%;
+    width: 12%;
   }
   th {
     text-align: left;
@@ -247,6 +260,14 @@
   }
   .muted {
     font-size: 12px;
+  }
+  td.edit {
+    padding-right: 16px;
+  }
+  td.edit a {
+    font-weight: 700;
+    font-size: 13px;
+    color: inherit;
   }
   .none {
     text-align: center;
