@@ -23,6 +23,7 @@
   {:else}
     <p>Chargement…</p>
   {/if}
+  <footer>Crédit : ACC Bordeaux</footer>
 </main>
 
 <style>
