@@ -55,7 +55,7 @@ npm run dev            # API :3000, front :5173 (proxy /api)
 npm run lint && npm run typecheck && npm test && npm run build
 ```
 
-Espace admin : http://localhost:5173/admin (ou `/admin` sur :3000), réservé aux comptes existants : en local, le super admin défini par `SUPERADMIN_*` dans le `.env` (voir ci-dessus). Autres comptes : `npm run user:create -w @accmaps/api -- <email> <nom>` .
+Espace admin : http://localhost:5173/admin (ou `/admin` sur :3000), réservé aux comptes existants : en local, le super admin défini par `SUPERADMIN_*` dans le `.env` (voir ci-dessus). Autres comptes : `npm run user:create -w @accmaps/api -- <email> <nom>` (avec `npm run dev`), ou `docker exec -it accmaps-local node apps/api/dist/cli/create-user.js <email> "<nom>"` (Docker de dev).
 
 En production, l'API sert aussi le build du front (`WEB_DIST`) : un seul conteneur, pas de CORS.
 
@@ -83,10 +83,12 @@ Flux : push sur `main` → GitHub Actions construit et pousse `ghcr.io/acc-borde
 Mise en place initiale :
 
 1. GHCR : package privé. Sur chaussette, `docker login ghcr.io -u <user-github>` avec un PAT classic `read:packages` (à renouveler à son expiration). Watchtower relit ce fichier `~/.docker/config.json` (monté dans le compose). Alternative : rendre le package public, l'image ne contient aucun secret.
-2. Sur chaussette : `mkdir -p /srv/accmaps`, y copier `deploy/docker-compose.yml`, créer `.env` depuis `deploy/.env.example` (`chmod 600`) en y définissant **`BETTER_AUTH_SECRET`** (`openssl rand -base64 32`) et `BETTER_AUTH_URL` (`https://accmaps.sassounet.ovh`) : l'API refuse de démarrer sans. Puis `docker compose up -d`.
-3. Premier accès : définir `SUPERADMIN_EMAIL` et `SUPERADMIN_PASSWORD` (≥ 12 caractères) dans le `.env` de l'hôte avant `docker compose up -d` : l'API crée ce super admin au premier démarrage s'il n'existe pas (jamais modifié ensuite). Les autres comptes se créent avec `docker exec -it accmaps node apps/api/dist/cli/create-user.js <email> "<nom>"` (mot de passe généré et affiché une fois, ou fourni via `-e USER_PASSWORD=...`). Pas d'inscription publique.
+2. Sur chaussette : `mkdir -p /srv/accmaps`, y copier `deploy/docker-compose.yml`, créer `.env` depuis `deploy/.env.example` (`chmod 600`) en y saisissant **à la main** : `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), `BETTER_AUTH_URL` (`https://accmaps.sassounet.ovh`), `SUPERADMIN_EMAIL` et `SUPERADMIN_PASSWORD` (≥ 12 caractères). Puis `docker compose up -d`. L'API refuse de démarrer sans les deux premières ; le super admin est créé au premier démarrage s'il n'existe pas, dans la base d'authentification, et n'est jamais modifié ensuite.
+3. Autres comptes, si besoin : `docker exec -it accmaps node apps/api/dist/cli/create-user.js <email> "<nom>"` (mot de passe généré et affiché une fois, ou fourni via `-e USER_PASSWORD=...`). Pas d'inscription publique.
 4. DNS OVH : CNAME `accmaps.sassounet.ovh` → `sassounet.ovh.`
 5. Nginx Proxy Manager : proxy host `accmaps.sassounet.ovh` → `http://chaussette.sassounet.ovh:3010` (le port 3000 est pris par Gitea), certificat Let's Encrypt, Force SSL.
 6. Vérifier : `curl https://accmaps.sassounet.ovh/api/health`
+
+Modifier plus tard le `.env` de l'hôte : l'éditer puis `docker compose up -d --force-recreate` (un simple `restart` ne relit pas le `.env`).
 
 Les données vivent dans le volume Docker `accmaps-data` : la base de l'app (`/data/accmaps.db`), la base d'authentification (`/data/auth.db`, comptes et sessions) et les GPX (`/data/gpx/`). Elles survivent aux redéploiements ; sauvegardez tout `/data`.
