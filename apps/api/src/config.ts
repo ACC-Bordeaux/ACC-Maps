@@ -8,6 +8,9 @@ const DEV_AUTH_URL = 'http://localhost:3000';
 const optional = <T extends z.ZodType>(s: T) =>
   z.preprocess((v) => (v === '' ? undefined : v), s.optional());
 
+const isLocalUrl = (url: string) =>
+  ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname);
+
 const schema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -34,6 +37,9 @@ const schema = z
     SUPERADMIN_EMAIL: optional(z.email()),
     SUPERADMIN_PASSWORD: optional(z.string().min(12, 'au moins 12 caractères')),
     SUPERADMIN_NAME: z.string().trim().min(1).default('Super admin'),
+    /** Compte de développement local (jamais sur un environnement déployé : voir la vérification plus bas). */
+    DEV_USER_EMAIL: optional(z.email()),
+    DEV_USER_PASSWORD: optional(z.string().min(12, 'au moins 12 caractères')),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
@@ -42,6 +48,19 @@ const schema = z
     if (!c.SUPERADMIN_EMAIL !== !c.SUPERADMIN_PASSWORD) {
       const missing = c.SUPERADMIN_EMAIL ? 'SUPERADMIN_PASSWORD' : 'SUPERADMIN_EMAIL';
       ctx.addIssue({ code: 'custom', path: [missing], message: 'à définir avec son pendant' });
+    }
+    if (!c.DEV_USER_EMAIL !== !c.DEV_USER_PASSWORD) {
+      const missing = c.DEV_USER_EMAIL ? 'DEV_USER_PASSWORD' : 'DEV_USER_EMAIL';
+      ctx.addIssue({ code: 'custom', path: [missing], message: 'à définir avec son pendant' });
+    }
+    // Garde-fou : un compte à mot de passe publié dans le dépôt ne doit jamais exister hors de la machine du développeur.
+    // L'URL publique d'un environnement déployé n'est pas localhost : le démarrage est alors refusé.
+    if (c.DEV_USER_EMAIL && !isLocalUrl(c.BETTER_AUTH_URL ?? DEV_AUTH_URL)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DEV_USER_EMAIL'],
+        message: 'réservé au développement local (BETTER_AUTH_URL doit être localhost)',
+      });
     }
     if (c.NODE_ENV !== 'production') return;
     for (const key of ['BETTER_AUTH_SECRET', 'BETTER_AUTH_URL'] as const) {

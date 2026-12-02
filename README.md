@@ -19,31 +19,22 @@ Prérequis : Docker. C'est le moyen le plus simple d'avoir l'appli complète (AP
    cp .env.example .env
    ```
 
-2. **Y décommenter et remplir les deux lignes du super admin** (le seul réglage utile pour Docker) :
-
-   ```sh
-   SUPERADMIN_EMAIL=vous@example.org
-   SUPERADMIN_PASSWORD=<12 caractères minimum>
-   ```
-
-   Le mot de passe doit faire **12 caractères minimum**, sinon l'API refuse de démarrer et le conteneur s'arrête aussitôt. Le reste du `.env` ne sert qu'à `npm run dev` : Docker l'ignore.
-
-3. **Lancer** :
+2. **Lancer** :
 
    ```sh
    docker compose -f docker-compose.dev.yml up -d --build
    ```
 
-4. **Ouvrir** http://localhost:3000/admin et se connecter avec l'e-mail et le mot de passe du `.env`.
+3. **Ouvrir** http://localhost:3000/admin et se connecter avec le compte de développement fourni par `.env.example` :
+   `dev@accmaps.test` / `dev-accmaps-2026`.
 
 Arrêter : `docker compose -f docker-compose.dev.yml down`.
 
 À savoir :
 
-- Le super admin est créé au démarrage **s'il n'existe pas** et n'est jamais modifié ensuite : changer le mot de passe dans le `.env` n'a pas d'effet sur un compte existant (voir `AGENTS.md`).
-- Un compte de dev partagé existe déjà dans la base versionnée : `dev@accmaps.test` / `dev-accmaps-2026`. On peut s'en servir sans rien remplir.
+- Le compte de développement (`DEV_USER_EMAIL` / `DEV_USER_PASSWORD` du `.env`) est créé au démarrage **s'il n'existe pas**. Son mot de passe est public (il est dans le dépôt) : il ne sert qu'à votre machine, et l'API **refuse de démarrer** si ces variables sont définies alors que `BETTER_AUTH_URL` n'est pas `localhost`. Ne les copiez jamais sur chaussette ni en prod.
 - Les données (base `data-dev/accmaps.db`, GPX dans `data-dev/gpx/`) sont **versionnées** : c'est la base de dev partagée, lire la section « Base de dev versionnée » de `AGENTS.md` avant de commiter. Consultation : `sqlite3 -readonly data-dev/accmaps.db`.
-- **Le site ne répond pas ?** `docker compose -f docker-compose.dev.yml logs` : une erreur `Configuration invalide : …` indique la variable à corriger.
+- **Le site ne répond pas ?** `docker compose -f docker-compose.dev.yml logs` : une erreur `Configuration invalide : …` indique la variable à corriger. Un ancien `.env` sans `DEV_USER_*` n'a simplement pas de compte : recopier les deux lignes depuis `.env.example`.
 
 ## Développement
 
@@ -51,12 +42,12 @@ Prérequis : Node 26 (LTS) (`nvm use`).
 
 ```sh
 npm ci
-cp .env.example .env   # + SUPERADMIN_* pour avoir un compte admin
+cp .env.example .env   # inclut le compte de dev local (dev@accmaps.test)
 npm run dev            # API :3000, front :5173 (proxy /api)
 npm run lint && npm run typecheck && npm test && npm run build
 ```
 
-Espace admin : http://localhost:5173/admin (ou `/admin` sur :3000), réservé aux comptes existants : définir `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD` dans le `.env` (voir ci-dessus). Autres comptes : `npm run user:create -w @accmaps/api -- <email> <nom>` ; le compte de dev partagé est décrit dans `AGENTS.md`.
+Espace admin : http://localhost:5173/admin (ou `/admin` sur :3000), réservé aux comptes existants : en local, le compte de développement du `.env` (voir ci-dessus). Autres comptes : `npm run user:create -w @accmaps/api -- <email> <nom>` .
 
 En production, l'API sert aussi le build du front (`WEB_DIST`) : un seul conteneur, pas de CORS.
 

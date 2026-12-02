@@ -14,9 +14,9 @@ services:
       # partagée (ses sessions sont signées avec) ; surchargeable via BETTER_AUTH_SECRET dans le shell.
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-dev-only-secret-for-the-shared-dev-database}
       BETTER_AUTH_URL: http://localhost:3000
-      # Super admin créé au démarrage s'il n'existe pas : valeurs lues dans le .env de la racine (ou le shell)
-      SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL:-}
-      SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:-}
-      SUPERADMIN_NAME: ${SUPERADMIN_NAME:-Super admin}
+      # Compte de développement local, créé au démarrage s'il n'existe pas : valeurs lues dans le .env de la racine
+      # (copié depuis .env.example). Pas de SUPERADMIN_* ici : ce compte irait dans la base partagée data-dev/.
+      DEV_USER_EMAIL: ${DEV_USER_EMAIL:-}
+      DEV_USER_PASSWORD: ${DEV_USER_PASSWORD:-}
     volumes:
       - ./data-dev:/data
