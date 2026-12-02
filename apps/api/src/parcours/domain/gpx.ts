@@ -10,8 +10,7 @@ import type {
   Relief,
 } from '@accmaps/shared';
 import { DIRECTIONS, PRATIQUES } from '@accmaps/shared';
-
-export class GpxError extends Error {}
+import { GpxError } from './errors.js';
 
 interface Pt {
   lat: number;

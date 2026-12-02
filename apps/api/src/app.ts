@@ -5,7 +5,10 @@ import { resolve } from 'node:path';
 import type { HealthResponse } from '@accmaps/shared';
 import type { Config } from './config.js';
 import type { Db } from './db.js';
-import { parcoursRoutes } from './parcours/routes.js';
+import { createParcoursService } from './parcours/application/parcours-service.js';
+import { FsGpxStorage } from './parcours/infrastructure/fs-gpx-storage.js';
+import { SqliteParcoursRepository } from './parcours/infrastructure/sqlite-parcours-repository.js';
+import { parcoursRoutes } from './parcours/http/routes.js';
 
 export const VERSION = process.env.APP_VERSION ?? 'dev';
 
@@ -28,7 +31,12 @@ export async function buildApp(config: Config, db: Db): Promise<FastifyInstance>
     return { status, version: VERSION, db: dbStatus };
   });
 
-  await app.register(parcoursRoutes, { config, db });
+  // Racine de composition : seul endroit qui connaît les implémentations concrètes
+  const parcours = createParcoursService({
+    repo: new SqliteParcoursRepository(db),
+    storage: new FsGpxStorage(config.GPX_DIR),
+  });
+  await app.register(parcoursRoutes, { service: parcours });
 
   const webDist = config.WEB_DIST ? resolve(config.WEB_DIST) : undefined;
   if (webDist && existsSync(webDist)) {
