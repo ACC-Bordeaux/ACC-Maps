@@ -19,22 +19,30 @@ Prérequis : Docker. C'est le moyen le plus simple d'avoir l'appli complète (AP
    cp .env.example .env
    ```
 
-2. **Lancer** :
+2. **Y renseigner votre compte super admin** (décommenter ces lignes et mettre vos valeurs) :
+
+   ```sh
+   SUPERADMIN_EMAIL=vous@example.org
+   SUPERADMIN_PASSWORD=<12 caractères minimum>
+   ```
+
+   Le mot de passe doit faire **12 caractères minimum**, sinon l'API refuse de démarrer et le conteneur s'arrête aussitôt. Le compte est créé au démarrage dans une base **locale non versionnée** : personne d'autre ne le voit.
+
+3. **Lancer** :
 
    ```sh
    docker compose -f docker-compose.dev.yml up -d --build
    ```
 
-3. **Ouvrir** http://localhost:3000/admin et se connecter avec le compte de développement fourni par `.env.example` :
-   `dev@accmaps.test` / `dev-accmaps-2026`.
+4. **Ouvrir** http://localhost:3000/admin et se connecter avec cet e-mail et ce mot de passe.
 
 Arrêter : `docker compose -f docker-compose.dev.yml down`.
 
 À savoir :
 
-- Le compte de développement (`DEV_USER_EMAIL` / `DEV_USER_PASSWORD` du `.env`) est créé au démarrage **s'il n'existe pas**. Son mot de passe est public (il est dans le dépôt) : il ne sert qu'à votre machine, et l'API **refuse de démarrer** si ces variables sont définies alors que `BETTER_AUTH_URL` n'est pas `localhost`. Ne les copiez jamais sur chaussette ni en prod.
-- Les données (base `data-dev/accmaps.db`, GPX dans `data-dev/gpx/`) sont **versionnées** : c'est la base de dev partagée, lire la section « Base de dev versionnée » de `AGENTS.md` avant de commiter. Consultation : `sqlite3 -readonly data-dev/accmaps.db`.
-- **Le site ne répond pas ?** `docker compose -f docker-compose.dev.yml logs` : une erreur `Configuration invalide : …` indique la variable à corriger. Un ancien `.env` sans `DEV_USER_*` n'a simplement pas de compte : recopier les deux lignes depuis `.env.example`.
+- Le super admin est créé au démarrage **s'il n'existe pas** et n'est jamais modifié ensuite : changer le mot de passe dans le `.env` n'a pas d'effet sur un compte existant (voir `AGENTS.md`). Pour repartir de zéro : arrêter l'appli, supprimer `data-local/auth.db*`, relancer.
+- **Deux bases** : les parcours et leurs GPX sont dans `data-dev/` (**versionné**, base de dev partagée, sans aucun compte) ; les comptes et sessions sont dans `data-local/` (**jamais versionné**). Lire la section « Deux bases de données » de `AGENTS.md` avant de commiter `data-dev/`. Consultation : `sqlite3 -readonly data-dev/accmaps.db`.
+- **Le site ne répond pas ?** `docker compose -f docker-compose.dev.yml logs` : une erreur `Configuration invalide : …` indique la variable à corriger. Sans `SUPERADMIN_*` dans le `.env`, l'appli démarre mais aucun compte n'existe : impossible de se connecter.
 
 ## Développement
 
@@ -42,12 +50,12 @@ Prérequis : Node 26 (LTS) (`nvm use`).
 
 ```sh
 npm ci
-cp .env.example .env   # inclut le compte de dev local (dev@accmaps.test)
+cp .env.example .env   # + SUPERADMIN_* pour pouvoir se connecter
 npm run dev            # API :3000, front :5173 (proxy /api)
 npm run lint && npm run typecheck && npm test && npm run build
 ```
 
-Espace admin : http://localhost:5173/admin (ou `/admin` sur :3000), réservé aux comptes existants : en local, le compte de développement du `.env` (voir ci-dessus). Autres comptes : `npm run user:create -w @accmaps/api -- <email> <nom>` .
+Espace admin : http://localhost:5173/admin (ou `/admin` sur :3000), réservé aux comptes existants : en local, le super admin défini par `SUPERADMIN_*` dans le `.env` (voir ci-dessus). Autres comptes : `npm run user:create -w @accmaps/api -- <email> <nom>` .
 
 En production, l'API sert aussi le build du front (`WEB_DIST`) : un seul conteneur, pas de CORS.
 
@@ -81,4 +89,4 @@ Mise en place initiale :
 5. Nginx Proxy Manager : proxy host `accmaps.sassounet.ovh` → `http://chaussette.sassounet.ovh:3010` (le port 3000 est pris par Gitea), certificat Let's Encrypt, Force SSL.
 6. Vérifier : `curl https://accmaps.sassounet.ovh/api/health`
 
-Les données SQLite et les fichiers GPX des parcours vivent dans le volume Docker `accmaps-data` (`/data/accmaps.db`, `/data/gpx/`) : ils survivent aux redéploiements. Pensez à sauvegarder les deux ensemble.
+Les données vivent dans le volume Docker `accmaps-data` : la base de l'app (`/data/accmaps.db`), la base d'authentification (`/data/auth.db`, comptes et sessions) et les GPX (`/data/gpx/`). Elles survivent aux redéploiements ; sauvegardez tout `/data`.

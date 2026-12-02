@@ -5,7 +5,7 @@ import type { InjectOptions } from 'fastify';
 import { buildApp } from '../src/app.js';
 import { createAuth } from '../src/auth/auth.js';
 import { loadConfig } from '../src/config.js';
-import { migrate, openDb } from '../src/db.js';
+import { APP_MIGRATIONS_DIR, AUTH_MIGRATIONS_DIR, migrate, openDb } from '../src/db.js';
 
 export const TEST_USER = {
   email: 'mappeur@acc.test',
@@ -14,20 +14,23 @@ export const TEST_USER = {
 };
 export const ORIGIN = 'http://localhost:3000';
 
-/** App complète (SQLite en mémoire, GPX dans un dossier temporaire) et sa fonction de nettoyage. */
+/** App complète (deux bases SQLite en mémoire, GPX dans un dossier temporaire) et sa fonction de nettoyage. */
 export async function createTestApp() {
   const dir = mkdtempSync(join(tmpdir(), 'accmaps-gpx-'));
   const config = loadConfig({ NODE_ENV: 'test', DATABASE_PATH: ':memory:', GPX_DIR: dir });
   const db = openDb(':memory:');
-  migrate(db);
-  const app = await buildApp(config, db);
+  const authDb = openDb(':memory:');
+  migrate(db, APP_MIGRATIONS_DIR);
+  migrate(authDb, AUTH_MIGRATIONS_DIR);
+  const app = await buildApp(config, db, authDb);
 
   // Un compte mappeur (l'inscription publique est désactivée : on passe par l'instance « admin »)
-  await createAuth(config, db, { allowSignUp: true }).api.signUpEmail({ body: TEST_USER });
+  await createAuth(config, authDb, { allowSignUp: true }).api.signUpEmail({ body: TEST_USER });
 
   const close = async () => {
     await app.close();
     db.close();
+    authDb.close();
     rmSync(dir, { recursive: true, force: true });
   };
   return { app, dir, close };

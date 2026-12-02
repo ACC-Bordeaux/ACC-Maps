@@ -14,7 +14,8 @@ import { parcoursRoutes } from './parcours/http/routes.js';
 
 export const VERSION = process.env.APP_VERSION ?? 'dev';
 
-export async function buildApp(config: Config, db: Db): Promise<FastifyInstance> {
+/** `db` : base de l'application (parcours). `authDb` : base d'authentification, distincte. */
+export async function buildApp(config: Config, db: Db, authDb: Db): Promise<FastifyInstance> {
   const app = Fastify({
     logger: config.NODE_ENV === 'test' ? false : { level: config.LOG_LEVEL },
     // Derrière Nginx Proxy Manager : on fait confiance à X-Forwarded-*
@@ -25,6 +26,7 @@ export async function buildApp(config: Config, db: Db): Promise<FastifyInstance>
     let dbStatus: HealthResponse['db'] = 'ok';
     try {
       db.prepare('SELECT 1').get();
+      authDb.prepare('SELECT 1').get();
     } catch {
       dbStatus = 'error';
     }
@@ -38,7 +40,7 @@ export async function buildApp(config: Config, db: Db): Promise<FastifyInstance>
     repo: new SqliteParcoursRepository(db),
     storage: new FsGpxStorage(config.GPX_DIR),
   });
-  const auth = createAuth(config, db);
+  const auth = createAuth(config, authDb);
   await app.register(authRoutes, { auth });
   await app.register(parcoursRoutes, {
     service: parcours,

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
-import { migrate, openDb } from '../src/db.js';
+import { APP_MIGRATIONS_DIR, AUTH_MIGRATIONS_DIR, migrate, openDb } from '../src/db.js';
 
 describe('GET /api/health', () => {
   const closers: Array<() => Promise<unknown> | unknown> = [];
@@ -12,13 +12,16 @@ describe('GET /api/health', () => {
   async function setup() {
     const config = loadConfig({ NODE_ENV: 'test', DATABASE_PATH: ':memory:' });
     const db = openDb(':memory:');
-    migrate(db);
-    const app = await buildApp(config, db);
+    const authDb = openDb(':memory:');
+    migrate(db, APP_MIGRATIONS_DIR);
+    migrate(authDb, AUTH_MIGRATIONS_DIR);
+    const app = await buildApp(config, db, authDb);
     closers.push(
       () => app.close(),
       () => db.close(),
+      () => authDb.close(),
     );
-    return { app, db };
+    return { app, db, authDb };
   }
 
   it('répond ok quand la base est joignable', async () => {
@@ -34,6 +37,13 @@ describe('GET /api/health', () => {
     const res = await app.inject('/api/health');
     expect(res.statusCode).toBe(503);
     expect(res.json()).toMatchObject({ status: 'degraded', db: 'error' });
+  });
+
+  it('répond 503 quand la base d’authentification est fermée', async () => {
+    const { app, authDb } = await setup();
+    authDb.close();
+    const res = await app.inject('/api/health');
+    expect(res.statusCode).toBe(503);
   });
 
   it('renvoie 404 JSON sur une route /api inconnue', async () => {
