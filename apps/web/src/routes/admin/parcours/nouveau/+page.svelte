@@ -24,7 +24,7 @@
   let dragging = $state(false);
 
   let name = $state('');
-  let pratique = $state<Pratique | null>(null);
+  let pratique = $state<Pratique>('route');
   let creneaux = $state<Creneau[]>([]);
   let suggested = $state<Creneau[]>([]);
 
@@ -48,7 +48,7 @@
       file = f;
       analysis = a;
       name = a.suggestions.name;
-      pratique = a.suggestions.pratique;
+      pratique = a.suggestions.pratique ?? 'route'; // déduit du nom de fichier, sinon Route
       creneaux = [...a.suggestions.creneaux];
       suggested = a.suggestions.creneaux;
     } catch (e) {
@@ -60,13 +60,12 @@
   }
 
   const nameMissing = $derived(submitted && name.trim() === '');
-  const pratiqueMissing = $derived(submitted && pratique === null);
 
   async function save(e: SubmitEvent) {
     e.preventDefault();
     submitted = true;
     saveError = null;
-    if (!file || !analysis || name.trim() === '' || pratique === null) return;
+    if (!file || !analysis || name.trim() === '') return;
     saving = true;
     try {
       await createParcours(file, { name: name.trim(), pratique, creneaux });
@@ -195,7 +194,7 @@
           {#if nameMissing}<span id="nom-err" class="error">Le nom est obligatoire.</span>{/if}
         </div>
 
-        <fieldset class="choices" class:dashed={pratiqueMissing}>
+        <fieldset class="choices">
           <legend>Pratique</legend>
           <div class="row">
             {#each PRATIQUES as p (p)}
@@ -205,7 +204,6 @@
               </label>
             {/each}
           </div>
-          {#if pratiqueMissing}<span class="error">Choisissez une pratique.</span>{/if}
         </fieldset>
 
         <fieldset class="choices">
@@ -399,11 +397,6 @@
   }
   fieldset.choices {
     gap: 8px;
-  }
-  fieldset.dashed {
-    border: 1.5px dashed var(--bleu-profond);
-    border-radius: 16px;
-    padding: 8px;
   }
   legend {
     font-size: 13px;
