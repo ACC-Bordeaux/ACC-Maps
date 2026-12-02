@@ -5,7 +5,7 @@ export interface Projection {
   start: [number, number];
 }
 
-/** Projette un tracé dans une boîte w×h (équirectangulaire corrigée de la latitude), marge `pad`. */
+/** Projects a track into a w×h box (equirectangular, latitude-corrected) with a `pad` margin. */
 export function projectTrack(track: LatLon[], w: number, h: number, pad = 10): Projection {
   if (track.length === 0) return { d: '', start: [0, 0] };
   const k = Math.cos((track[0]![0] * Math.PI) / 180);
@@ -25,14 +25,14 @@ export function projectTrack(track: LatLon[], w: number, h: number, pad = 10): P
   return { d: 'M' + pts.map(([x, y]) => `${x} ${y}`).join('L'), start: pts[0] as [number, number] };
 }
 
-/** Surface sous le profil altimétrique, dans une boîte w×h. */
+/** Area under the elevation profile, in a w×h box. */
 export function profilePath(profile: ProfilePoint[], w: number, h: number) {
   if (profile.length === 0) return { d: '', min: 0, max: 0 };
   const eles = profile.map(([, e]) => e);
   const min = Math.min(...eles);
   const max = Math.max(...eles);
   const maxKm = profile[profile.length - 1]![0] || 1;
-  const span = Math.max(max - min, 20); // évite un profil écrasé sur un parcours très plat
+  const span = Math.max(max - min, 20); // avoids a flattened profile on a very flat route
   const pts = profile.map(([km, e]) => [
     +((km / maxKm) * w).toFixed(1),
     +(h - 4 - ((e - min) / span) * (h - 12)).toFixed(1),
@@ -49,8 +49,8 @@ function distM(a: LatLon, b: LatLon): number {
 }
 
 /**
- * Position sur le tracé à `fraction` (0..1) de sa longueur. Le tracé est simplifié, donc sa longueur est
- * un peu inférieure à celle du GPX : on raisonne en proportion de la distance, pas en km absolus.
+ * Position on the track at `fraction` (0..1) of its length. The track is simplified, so its length is
+ * slightly shorter than the GPX's: we reason in proportion of the distance, not in absolute km.
  */
 export function trackPosition(track: LatLon[], fraction: number): LatLon | null {
   if (track.length === 0) return null;

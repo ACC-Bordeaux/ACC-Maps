@@ -12,12 +12,12 @@
 
   const items = [
     {
-      href: '/admin/parcours' as const,
+      href: '/admin/routes' as const,
       label: 'Parcours',
       icon: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',
     },
     {
-      href: '/admin/parcours/nouveau' as const,
+      href: '/admin/routes/new' as const,
       label: 'Ajouter un parcours',
       icon: 'M12 5v14M5 12h14',
     },

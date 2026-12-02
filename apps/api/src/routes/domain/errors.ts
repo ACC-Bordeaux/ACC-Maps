@@ -1,0 +1,17 @@
+/** Business errors: they know nothing about HTTP, SQL or the disk. Messages are user-facing (French). */
+
+/** The file is not a usable GPX. */
+export class GpxError extends Error {}
+
+/** A route with exactly the same file is already in the library. */
+export class DuplicateRouteError extends Error {
+  constructor(readonly existing: { id: number; name: string }) {
+    super(`Ce fichier est déjà au catalogue (« ${existing.name} »).`);
+  }
+}
+
+export class RouteNotFoundError extends Error {
+  constructor() {
+    super('Parcours introuvable.');
+  }
+}

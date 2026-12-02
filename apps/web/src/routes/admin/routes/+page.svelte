@@ -1,24 +1,24 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import type { ParcoursSummary } from '@accmaps/shared';
-  import { CRENEAU_LABELS, PRATIQUE_LABELS, RELIEF_LABELS } from '@accmaps/shared';
-  import { listParcours } from '../../../lib/api.js';
+  import type { RouteSummary } from '@accmaps/shared';
+  import { DISCIPLINE_LABELS, RELIEF_LABELS, SLOT_LABELS } from '@accmaps/shared';
+  import { listRoutes } from '../../../lib/api.js';
   import { formatDate, formatKm, formatMeters } from '../../../lib/format.js';
   import TrackPreview from '../../../lib/TrackPreview.svelte';
 
-  let parcours = $state<ParcoursSummary[] | null>(null);
+  let routes = $state<RouteSummary[] | null>(null);
   let error = $state<string | null>(null);
   let q = $state('');
 
   $effect(() => {
-    listParcours().then(
-      (l) => (parcours = l),
+    listRoutes().then(
+      (l) => (routes = l),
       (e: unknown) => (error = e instanceof Error ? e.message : String(e)),
     );
   });
 
   const shown = $derived(
-    (parcours ?? []).filter((p) => {
+    (routes ?? []).filter((p) => {
       const needle = q.trim().toLowerCase();
       return !needle || `${p.name} ${p.fileName} ${p.id}`.toLowerCase().includes(needle);
     }),
@@ -30,22 +30,22 @@
 <header>
   <div>
     <span class="kicker">
-      {#if parcours}{parcours.length} parcours au catalogue{:else}Catalogue{/if}
+      {#if routes}{routes.length} parcours au catalogue{:else}Catalogue{/if}
     </span>
     <h1>Bibliothèque des parcours</h1>
   </div>
-  <a class="btn" href={resolve('/admin/parcours/nouveau')}>+ Nouveau parcours</a>
+  <a class="btn" href={resolve('/admin/routes/new')}>+ Nouveau parcours</a>
 </header>
 
 {#if error}
   <p class="notice" role="alert">{error}</p>
-{:else if parcours === null}
+{:else if routes === null}
   <p>Chargement…</p>
-{:else if parcours.length === 0}
+{:else if routes.length === 0}
   <section class="empty">
     <h2>Aucun parcours pour l'instant</h2>
     <p>Importez un fichier GPX pour constituer le catalogue.</p>
-    <a class="btn" href={resolve('/admin/parcours/nouveau')}>Ajouter le premier parcours</a>
+    <a class="btn" href={resolve('/admin/routes/new')}>Ajouter le premier parcours</a>
   </section>
 {:else}
   <div class="search">
@@ -60,12 +60,12 @@
   <section class="card" aria-label="Liste des parcours">
     <table>
       <colgroup>
-        <col class="nom" />
-        <col class="pratique" />
-        <col class="dist" />
-        <col class="deniv" />
-        <col class="creneau" />
-        <col class="date" />
+        <col class="name-col" />
+        <col class="discipline-col" />
+        <col class="distance-col" />
+        <col class="gain-col" />
+        <col class="slots-col" />
+        <col class="date-col" />
       </colgroup>
       <thead>
         <tr>
@@ -99,14 +99,14 @@
               </div>
             </td>
             <td>
-              {PRATIQUE_LABELS[p.pratique]}<br /><span class="muted">
+              {DISCIPLINE_LABELS[p.discipline]}<br /><span class="muted">
                 {p.relief ? RELIEF_LABELS[p.relief] : '—'}
               </span>
             </td>
             <td class="num"><strong>{formatKm(p.distanceM)}</strong></td>
             <td class="num">{formatMeters(p.elevationGainM)}</td>
             <td>
-              {#each p.creneaux as c (c)}<span class="tag">{CRENEAU_LABELS[c]}</span>{:else}<span
+              {#each p.slots as c (c)}<span class="tag">{SLOT_LABELS[c]}</span>{:else}<span
                   class="tag dashed"
                 >
                   Hors catégorie
@@ -182,26 +182,26 @@
   table {
     width: 100%;
     min-width: 900px;
-    table-layout: fixed; /* largeurs en % : « Parcours » reste compact sur grand écran */
+    table-layout: fixed; /* widths in %: the route column stays compact on wide screens */
     border-collapse: collapse;
     font-size: 14px;
   }
-  col.nom {
+  col.name-col {
     width: 32%;
   }
-  col.pratique {
+  col.discipline-col {
     width: 14%;
   }
-  col.dist {
+  col.distance-col {
     width: 12%;
   }
-  col.deniv {
+  col.gain-col {
     width: 10%;
   }
-  col.creneau {
+  col.slots-col {
     width: 18%;
   }
-  col.date {
+  col.date-col {
     width: 14%;
   }
   th {

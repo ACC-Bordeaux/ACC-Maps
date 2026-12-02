@@ -1,4 +1,4 @@
-# À copier sur chaussette dans /srv/accmaps/ avec un fichier .env (chmod 600) à côté.
+# Copy to chaussette in /srv/accmaps/ with a .env file (chmod 600) next to it.
 services:
   accmaps:
     image: ghcr.io/acc-bordeaux/acc-maps:dev
@@ -9,21 +9,21 @@ services:
       DATABASE_PATH: /data/accmaps.db
     volumes:
       - accmaps-data:/data
-    # Atteint par Nginx Proxy Manager : Docker ne sait pas lier un nom d'hôte : 0.0.0.0, réseau local uniquement
+    # Reached by Nginx Proxy Manager: Docker cannot bind a host name, so 0.0.0.0, local network only
     ports:
       - '${BIND_ADDR:-127.0.0.1}:${HOST_PORT:-3000}:3000'
     labels:
       - com.centurylinklabs.watchtower.enable=true
 
-  # Option A : pull-based. Surveille GHCR et redémarre le conteneur quand une nouvelle image `:dev` sort.
-  # Aucun accès SSH ni secret de déploiement côté GitHub.
+  # Option A: pull-based. Watches GHCR and restarts the container when a new `:dev` image is published.
+  # No SSH access and no deployment secret on the GitHub side.
   watchtower:
     image: ghcr.io/nicholas-fedor/watchtower:latest
     container_name: accmaps-watchtower
     restart: unless-stopped
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      # Identifiants GHCR (package privé) : créés par `docker login ghcr.io` sur chaussette
+      # GHCR credentials (private package): created by `docker login ghcr.io` on chaussette
       - ${HOME}/.docker/config.json:/config.json:ro
     environment:
       WATCHTOWER_LABEL_ENABLE: 'true'

@@ -24,7 +24,7 @@
               : 'Connexion impossible pour le moment. Réessayez.';
         return;
       }
-      // eslint-disable-next-line svelte/no-navigation-without-resolve -- chemin interne validé par safeRedirect
+      // eslint-disable-next-line svelte/no-navigation-without-resolve -- internal path validated by safeRedirect
       await goto(safeRedirect(page.url.searchParams.get('redirect')));
     } catch {
       error = 'Serveur injoignable. Vérifiez la connexion et réessayez.';

@@ -5,7 +5,7 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   plugins: [
     sveltekit({
-      // SPA : toutes les routes retombent sur index.html (servi par l'API en prod)
+      // SPA: every path falls back to index.html (served by the API in production)
       adapter: adapter({ pages: 'build', assets: 'build', fallback: 'index.html', strict: false }),
     }),
   ],

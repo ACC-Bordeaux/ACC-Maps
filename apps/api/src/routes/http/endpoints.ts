@@ -1,23 +1,23 @@
 import multipart from '@fastify/multipart';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { CRENEAUX, PRATIQUES } from '@accmaps/shared';
+import { DISCIPLINES, SLOTS } from '@accmaps/shared';
 import type { SessionGuard } from '../../auth/http.js';
-import type { ParcoursService } from '../application/parcours-service.js';
-import { DuplicateParcoursError, GpxError, ParcoursNotFoundError } from '../domain/errors.js';
+import type { RouteService } from '../application/route-service.js';
+import { DuplicateRouteError, GpxError, RouteNotFoundError } from '../domain/errors.js';
 
 export const MAX_GPX_BYTES = 10 * 1024 * 1024;
 
 const metaSchema = z.object({
   name: z.string().trim().min(1, 'Le nom est obligatoire.').max(120, 'Nom trop long (120 max).'),
-  pratique: z.enum(PRATIQUES),
-  creneaux: z
-    .array(z.enum(CRENEAUX))
-    .max(CRENEAUX.length)
+  discipline: z.enum(DISCIPLINES),
+  slots: z
+    .array(z.enum(SLOTS))
+    .max(SLOTS.length)
     .transform((c) => [...new Set(c)]),
 });
 
-/** Erreur de transport (requête mal formée) ; les erreurs métier sont traduites plus bas. */
+/** Transport error (malformed request); business errors are translated further down. */
 class HttpError extends Error {
   constructor(
     readonly status: number,
@@ -33,11 +33,11 @@ interface Upload {
   fields: Record<string, string>;
 }
 
-/** Lit un envoi multipart : un fichier `file` (obligatoire) et des champs texte. */
+/** Reads a multipart upload: one `file` (required) and text fields. */
 async function readUpload(req: FastifyRequest): Promise<Upload> {
   if (!req.isMultipart()) throw new HttpError(415, 'Envoi multipart/form-data attendu.');
   let content: Buffer | undefined;
-  let fileName = 'parcours.gpx';
+  let fileName = 'route.gpx';
   const fields: Record<string, string> = {};
   try {
     for await (const part of req.parts()) {
@@ -46,7 +46,7 @@ async function readUpload(req: FastifyRequest): Promise<Upload> {
           part.file.resume();
           continue;
         }
-        content = await part.toBuffer(); // lève si la limite de taille est dépassée
+        content = await part.toBuffer(); // throws when the size limit is exceeded
         fileName = part.filename || fileName;
       } else if (typeof part.value === 'string') {
         fields[part.fieldname] = part.value;
@@ -77,16 +77,16 @@ function parseMeta(raw: string | undefined) {
 }
 
 /**
- * Routes de la bibliothèque de parcours (espace admin) : traduit HTTP en appels au service et
- * les erreurs métier en codes de réponse.
- * Pas d'authentification pour l'instant : à protéger avec la connexion mappeur avant toute exposition publique.
+ * Endpoints of the route library (admin area): translates HTTP into service calls and business
+ * errors into response codes. Error messages are user-facing, hence French.
+ * Every endpoint requires a signed-in mapper (session guard).
  */
-export async function parcoursRoutes(
+export async function routeEndpoints(
   app: FastifyInstance,
-  opts: { service: ParcoursService; guard: SessionGuard },
+  opts: { service: RouteService; guard: SessionGuard },
 ) {
   const { service, guard } = opts;
-  // Toutes les routes de ce module sont réservées aux mappeurs connectés (avant la lecture du corps)
+  // All endpoints of this module are reserved for signed-in mappers (before the body is read)
   app.addHook('onRequest', guard);
   await app.register(multipart, { limits: { fileSize: MAX_GPX_BYTES, files: 1, fields: 5 } });
 
@@ -97,12 +97,12 @@ export async function parcoursRoutes(
     if (err instanceof GpxError) {
       return reply.code(422).send({ error: err.message, code: 'invalid_gpx' });
     }
-    if (err instanceof DuplicateParcoursError) {
+    if (err instanceof DuplicateRouteError) {
       return reply
         .code(409)
         .send({ error: err.message, code: 'duplicate', existingId: err.existing.id });
     }
-    if (err instanceof ParcoursNotFoundError) {
+    if (err instanceof RouteNotFoundError) {
       return reply.code(404).send({ error: err.message });
     }
     if (err.statusCode && err.statusCode < 500) {
@@ -112,25 +112,25 @@ export async function parcoursRoutes(
     return reply.code(500).send({ error: 'Erreur interne.' });
   });
 
-  app.post('/api/admin/parcours/analyse', async (req) => {
+  app.post('/api/admin/routes/analyse', async (req) => {
     const { file } = await readUpload(req);
     return service.analyse(file);
   });
 
-  app.get('/api/admin/parcours', async () => ({ parcours: service.list() }));
+  app.get('/api/admin/routes', async () => ({ routes: service.list() }));
 
-  app.get('/api/admin/parcours/:id', async (req) => {
+  app.get('/api/admin/routes/:id', async (req) => {
     const id = z.coerce
       .number()
       .int()
       .positive()
       .safeParse((req.params as { id: string }).id);
-    if (!id.success) throw new ParcoursNotFoundError();
+    if (!id.success) throw new RouteNotFoundError();
     return service.get(id.data);
   });
 
-  /** Crée un parcours : champ `meta` (JSON) + fichier `file`. */
-  app.post('/api/admin/parcours', async (req, reply) => {
+  /** Creates a route: `meta` field (JSON) + `file`. */
+  app.post('/api/admin/routes', async (req, reply) => {
     const { file, fields } = await readUpload(req);
     const meta = parseMeta(fields.meta);
     return reply.code(201).send(await service.create(file, meta));

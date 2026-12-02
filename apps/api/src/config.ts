@@ -1,11 +1,11 @@
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
 
-/** Valeurs de repli hors production uniquement : jamais utilisées en production (la configuration est alors refusée). */
+/** Fallback values outside production only: never used in production (the configuration is rejected there). */
 const DEV_AUTH_SECRET = 'dev-only-insecure-secret-do-not-use-in-production';
 const DEV_AUTH_URL = 'http://localhost:3000';
 
-/** Une variable vide (`FOO=` ou `${FOO:-}` dans un compose) compte comme absente. */
+/** An empty variable (`FOO=` or `${FOO:-}` in a compose file) counts as absent. */
 const optional = <T extends z.ZodType>(s: T) =>
   z.preprocess((v) => (v === '' ? undefined : v), s.optional());
 
@@ -14,17 +14,17 @@ const schema = z
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
     HOST: z.string().default('0.0.0.0'),
-    /** Base de l'application (parcours). */
+    /** Application database (routes). */
     DATABASE_PATH: z.string().min(1).default('./data/accmaps.db'),
-    /** Base d'authentification (comptes, sessions), distincte et jamais versionnée. Défaut : auth.db à côté de DATABASE_PATH. */
+    /** Authentication database (accounts, sessions): separate, never versioned. Default: auth.db next to DATABASE_PATH. */
     AUTH_DATABASE_PATH: optional(z.string().min(1)),
     GPX_DIR: z.string().min(1).default('./data/gpx'),
     WEB_DIST: z.string().optional(),
-    /** Secret de signature des sessions (≥ 32 caractères). Obligatoire en production. */
-    BETTER_AUTH_SECRET: optional(z.string().min(32, 'au moins 32 caractères')),
-    /** URL publique de l'app, sert à valider l'origine des requêtes. Obligatoire en production. */
+    /** Session signing secret (≥ 32 characters). Required in production. */
+    BETTER_AUTH_SECRET: optional(z.string().min(32, 'at least 32 characters')),
+    /** Public URL of the app, used to validate request origins. Required in production. */
     BETTER_AUTH_URL: optional(z.url()),
-    /** Origines autorisées en plus de BETTER_AUTH_URL, séparées par des virgules (front Vite en dev). */
+    /** Origins allowed in addition to BETTER_AUTH_URL, comma-separated (Vite front end in dev). */
     TRUSTED_ORIGINS: z
       .string()
       .default('http://localhost:5173')
@@ -34,9 +34,9 @@ const schema = z
           .map((o) => o.trim())
           .filter(Boolean),
       ),
-    /** Super admin créé au démarrage s'il n'existe pas : e-mail et mot de passe vont ensemble. */
+    /** Super admin created at startup if missing: email and password go together. */
     SUPERADMIN_EMAIL: optional(z.email()),
-    SUPERADMIN_PASSWORD: optional(z.string().min(12, 'au moins 12 caractères')),
+    SUPERADMIN_PASSWORD: optional(z.string().min(12, 'at least 12 characters')),
     SUPERADMIN_NAME: z.string().trim().min(1).default('Super admin'),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
@@ -45,12 +45,15 @@ const schema = z
   .superRefine((c, ctx) => {
     if (!c.SUPERADMIN_EMAIL !== !c.SUPERADMIN_PASSWORD) {
       const missing = c.SUPERADMIN_EMAIL ? 'SUPERADMIN_PASSWORD' : 'SUPERADMIN_EMAIL';
-      ctx.addIssue({ code: 'custom', path: [missing], message: 'à définir avec son pendant' });
+      ctx.addIssue({
+        code: 'custom',
+        path: [missing],
+        message: 'must be set with its counterpart',
+      });
     }
     if (c.NODE_ENV !== 'production') return;
     for (const key of ['BETTER_AUTH_SECRET', 'BETTER_AUTH_URL'] as const) {
-      if (!c[key])
-        ctx.addIssue({ code: 'custom', path: [key], message: 'obligatoire en production' });
+      if (!c[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'required in production' });
     }
   })
   .transform((c) => ({
@@ -64,15 +67,15 @@ const schema = z
 
 export type Config = z.infer<typeof schema>;
 
-/** Valide l'environnement au démarrage ; n'affiche jamais les valeurs, seulement les clés en erreur. */
+/** Validates the environment at startup; reports keys and reasons, never the values received. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = schema.safeParse(env);
   if (!parsed.success) {
-    // Clé + motif, jamais la valeur reçue (les messages de Zod n'en contiennent pas)
+    // Zod messages never contain the received value
     const problems = parsed.error.issues
       .map((i) => `${i.path.join('.')} (${i.message})`)
       .join(', ');
-    throw new Error(`Configuration invalide : ${problems}`);
+    throw new Error(`Invalid configuration: ${problems}`);
   }
   return parsed.data;
 }

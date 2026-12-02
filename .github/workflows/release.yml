@@ -19,9 +19,9 @@ jobs:
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }} # token automatique : aucun PAT à stocker
+          password: ${{ secrets.GITHUB_TOKEN }} # automatic token: no PAT to store
       # main    -> :dev et :<sha>              (DEV, suivi automatiquement par chaussette)
-      # v1.2.3  -> :1.2.3, :1.2 et :latest     (PROD, version épinglée à la main)
+      # v1.2.3  -> :1.2.3, :1.2 and :latest     (PROD, version pinned by hand)
       - id: meta
         uses: docker/metadata-action@v5
         with:

@@ -1,27 +1,27 @@
 import type {
-  Creneau,
+  Discipline,
   LatLon,
-  Parcours,
-  ParcoursSummary,
-  Pratique,
   ProfilePoint,
   Relief,
+  Route,
+  RouteSummary,
+  Slot,
 } from '@accmaps/shared';
 import type { Db } from '../../db.js';
-import type { NewParcours, ParcoursRepository } from '../application/ports.js';
+import type { NewRoute, RouteRepository } from '../application/ports.js';
 
 interface Row {
   id: number;
   name: string;
-  pratique: Pratique;
-  creneaux: string;
+  discipline: Discipline;
+  slots: string;
   file_name: string;
   distance_m: number;
   elevation_gain_m: number | null;
   elevation_min_m: number | null;
   elevation_max_m: number | null;
   relief: Relief | null;
-  outbound_direction: Parcours['outboundDirection'];
+  outbound_direction: Route['outboundDirection'];
   is_loop: number;
   point_count: number;
   track: string;
@@ -32,13 +32,13 @@ interface Row {
 }
 
 const LIST_COLUMNS =
-  'id, name, pratique, creneaux, file_name, distance_m, elevation_gain_m, relief, thumb, created_at';
+  'id, name, discipline, slots, file_name, distance_m, elevation_gain_m, relief, thumb, created_at';
 
-const toSummary = (r: Row): ParcoursSummary => ({
+const toSummary = (r: Row): RouteSummary => ({
   id: r.id,
   name: r.name,
-  pratique: r.pratique,
-  creneaux: JSON.parse(r.creneaux) as Creneau[],
+  discipline: r.discipline,
+  slots: JSON.parse(r.slots) as Slot[],
   fileName: r.file_name,
   distanceM: r.distance_m,
   elevationGainM: r.elevation_gain_m,
@@ -47,7 +47,7 @@ const toSummary = (r: Row): ParcoursSummary => ({
   createdAt: r.created_at,
 });
 
-const toParcours = (r: Row): Parcours => ({
+const toRoute = (r: Row): Route => ({
   ...toSummary(r),
   elevationMinM: r.elevation_min_m,
   elevationMaxM: r.elevation_max_m,
@@ -59,45 +59,45 @@ const toParcours = (r: Row): Parcours => ({
   updatedAt: r.updated_at,
 });
 
-export class SqliteParcoursRepository implements ParcoursRepository {
+export class SqliteRouteRepository implements RouteRepository {
   constructor(private readonly db: Db) {}
 
   nextNumber(): number {
-    const row = this.db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'parcours'").get() as
+    const row = this.db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'routes'").get() as
       { seq: number } | undefined;
     return (row?.seq ?? 0) + 1;
   }
 
   findByHash(sha256: string) {
-    return this.db.prepare('SELECT id, name FROM parcours WHERE file_sha256 = ?').get(sha256) as
+    return this.db.prepare('SELECT id, name FROM routes WHERE file_sha256 = ?').get(sha256) as
       { id: number; name: string } | undefined;
   }
 
-  list(): ParcoursSummary[] {
+  list(): RouteSummary[] {
     const rows = this.db
-      .prepare(`SELECT ${LIST_COLUMNS} FROM parcours ORDER BY created_at DESC, id DESC`)
+      .prepare(`SELECT ${LIST_COLUMNS} FROM routes ORDER BY created_at DESC, id DESC`)
       .all() as Row[];
     return rows.map(toSummary);
   }
 
-  get(id: number): Parcours | undefined {
-    const row = this.db.prepare('SELECT * FROM parcours WHERE id = ?').get(id) as Row | undefined;
-    return row && toParcours(row);
+  get(id: number): Route | undefined {
+    const row = this.db.prepare('SELECT * FROM routes WHERE id = ?').get(id) as Row | undefined;
+    return row && toRoute(row);
   }
 
-  create(d: NewParcours): Parcours {
+  create(d: NewRoute): Route {
     const a = d.analysis;
     const info = this.db
       .prepare(
-        `INSERT INTO parcours (name, pratique, creneaux, file_name, file_key, file_sha256, file_size,
+        `INSERT INTO routes (name, discipline, slots, file_name, file_key, file_sha256, file_size,
            distance_m, elevation_gain_m, elevation_min_m, elevation_max_m, relief, outbound_direction,
            is_loop, point_count, track, thumb, profile)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         d.meta.name,
-        d.meta.pratique,
-        JSON.stringify(d.meta.creneaux),
+        d.meta.discipline,
+        JSON.stringify(d.meta.slots),
         d.fileName,
         d.fileKey,
         d.fileSha256,

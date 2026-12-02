@@ -1,9 +1,9 @@
-# Lancement local dans Docker : `docker compose -f docker-compose.dev.yml up --build`
-# Deux bases SQLite :
-#   ./data-dev   base de l'app (parcours) + GPX, versionnée : la base de dev partagée (sans aucun compte)
-#   ./data-local base d'authentification (comptes, sessions), non versionnée : propre à chaque machine
-# Lisible depuis le Mac : sqlite3 -readonly data-dev/accmaps.db
-# Voir « Deux bases de données » dans AGENTS.md avant de commiter data-dev/.
+# Local run in Docker: `docker compose -f docker-compose.dev.yml up --build`
+# Two SQLite databases:
+#   ./data-dev   app database (routes) + GPX, versioned: the shared dev database (no account in it)
+#   ./data-local authentication database (accounts, sessions), not versioned: local to each machine
+# Readable from the host: sqlite3 -readonly data-dev/accmaps.db
+# See "Deux bases de données" in AGENTS.md before committing data-dev/.
 services:
   accmaps:
     build: .
@@ -12,15 +12,15 @@ services:
     ports:
       - '3000:3000'
     environment:
-      # L'image tourne en NODE_ENV=production : un secret est exigé. Valeur de repli propre au dev local.
+      # The image runs with NODE_ENV=production: a secret is required. Fallback value for local dev only.
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-dev-only-secret-for-the-shared-dev-database}
       BETTER_AUTH_URL: http://localhost:3000
-      # Base d'authentification (comptes, sessions) dans un dossier NON versionné, séparée de la base de l'app
+      # Authentication database (accounts, sessions) in a NON-versioned folder, separate from the app database
       AUTH_DATABASE_PATH: /auth/auth.db
-      # Super admin local, créé au démarrage s'il n'existe pas : valeurs lues dans le .env de la racine
+      # Local super admin, created at startup if missing: values read from the .env at the repository root
       SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL:-}
       SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:-}
       SUPERADMIN_NAME: ${SUPERADMIN_NAME:-Super admin}
     volumes:
-      - ./data-dev:/data # base de l'app (parcours) + GPX : versionné, partagé
-      - ./data-local:/auth # base d'authentification : locale, jamais versionnée
+      - ./data-dev:/data # app database (routes) + GPX: versioned, shared
+      - ./data-local:/auth # authentication database: local, never versioned

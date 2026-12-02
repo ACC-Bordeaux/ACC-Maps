@@ -10,9 +10,9 @@ export default ts.config(
   ...svelte.configs['flat/recommended'],
   { languageOptions: { globals: { ...globals.node, ...globals.browser } } },
   { files: ['**/*.svelte'], languageOptions: { parserOptions: { parser: ts.parser } } },
-  // Architecture de l'API : les dépendances pointent vers l'intérieur (domain <- application <- infrastructure/http)
+  // API architecture: dependencies point inwards (domain <- application <- infrastructure/http)
   {
-    files: ['apps/api/src/parcours/domain/**/*.ts'],
+    files: ['apps/api/src/routes/domain/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -20,11 +20,11 @@ export default ts.config(
           patterns: [
             {
               group: ['**/application/**', '**/infrastructure/**', '**/http/**'],
-              message: 'Le domaine ne dépend d’aucune autre couche.',
+              message: 'The domain depends on no other layer.',
             },
             {
               group: ['fastify', '@fastify/*', 'better-sqlite3', 'node:fs*'],
-              message: 'Pas de technique dans le domaine.',
+              message: 'No technical dependency in the domain.',
             },
           ],
         },
@@ -32,7 +32,7 @@ export default ts.config(
     },
   },
   {
-    files: ['apps/api/src/parcours/application/**/*.ts'],
+    files: ['apps/api/src/routes/application/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -40,11 +40,11 @@ export default ts.config(
           patterns: [
             {
               group: ['**/infrastructure/**', '**/http/**'],
-              message: 'L’application dépend de ports, pas des implémentations.',
+              message: 'The application layer depends on ports, not implementations.',
             },
             {
               group: ['fastify', '@fastify/*', 'better-sqlite3', 'node:fs*'],
-              message: 'Pas de technique dans l’application.',
+              message: 'No technical dependency in the application layer.',
             },
           ],
         },

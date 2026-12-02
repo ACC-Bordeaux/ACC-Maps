@@ -1,2 +1,2 @@
-# Base SQLite de dev : binaire, pas de diff ni de fusion textuels
+# Dev SQLite database: binary, no textual diff or merge
 data-dev/accmaps.db binary

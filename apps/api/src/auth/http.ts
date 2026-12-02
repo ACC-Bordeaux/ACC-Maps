@@ -2,14 +2,14 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Auth } from './auth.js';
 import type { Config } from '../config.js';
 
-/** Expose Better Auth sous /api/auth/* (connexion, déconnexion, session). */
+/** Exposes Better Auth under /api/auth/* (sign-in, sign-out, session). */
 export async function authRoutes(app: FastifyInstance, opts: { auth: Auth }) {
   const { auth } = opts;
   app.route({
     method: ['GET', 'POST'],
     url: '/api/auth/*',
     async handler(req, reply) {
-      // Fastify → Request standard (fetch) → Response → Fastify
+      // Fastify → standard fetch Request → Response → Fastify
       const url = new URL(req.url, `${req.protocol}://${req.hostname}`);
       const headers = new Headers();
       for (const [k, v] of Object.entries(req.headers)) {
@@ -27,7 +27,7 @@ export async function authRoutes(app: FastifyInstance, opts: { auth: Auth }) {
         if (key.toLowerCase() !== 'set-cookie') reply.header(key, value);
       });
       const cookies = response.headers.getSetCookie();
-      if (cookies.length) reply.header('set-cookie', cookies); // plusieurs cookies : ne pas les fusionner
+      if (cookies.length) reply.header('set-cookie', cookies); // several cookies: do not merge them
       return reply.send(response.body ? await response.text() : null);
     },
   });
@@ -36,8 +36,8 @@ export async function authRoutes(app: FastifyInstance, opts: { auth: Auth }) {
 export type SessionGuard = (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
 
 /**
- * Garde des routes d'admin : exige une session valide (401 sinon) et, pour les requêtes qui modifient
- * des données, refuse une origine inconnue (403) en complément du SameSite=Lax des cookies.
+ * Guard for admin endpoints: requires a valid session (401 otherwise) and, for requests that change
+ * data, rejects an unknown origin (403) on top of the cookies' SameSite=Lax.
  */
 export function createSessionGuard(auth: Auth, config: Config): SessionGuard {
   const allowed = new Set([new URL(config.BETTER_AUTH_URL).origin, ...config.TRUSTED_ORIGINS]);

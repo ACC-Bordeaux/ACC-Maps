@@ -1,0 +1,29 @@
+import type { GpxAnalysis, Route, RouteMeta, RouteSummary } from '@accmaps/shared';
+
+/** Ports: what the use cases need, implemented by the infrastructure layer. */
+
+export interface NewRoute {
+  meta: RouteMeta;
+  fileName: string;
+  fileKey: string;
+  fileSha256: string;
+  fileSize: number;
+  analysis: GpxAnalysis;
+  /** Track thumbnail for the list */
+  thumb: GpxAnalysis['track'];
+}
+
+export interface RouteRepository {
+  /** Number the next route will get (used to suggest "Parcours 007") */
+  nextNumber(): number;
+  findByHash(sha256: string): { id: number; name: string } | undefined;
+  list(): RouteSummary[];
+  get(id: number): Route | undefined;
+  create(data: NewRoute): Route;
+}
+
+export interface GpxStorage {
+  /** Stores the file as is and returns its storage key (generated, never derived from user input). */
+  save(content: Buffer): Promise<string>;
+  remove(key: string): Promise<void>;
+}

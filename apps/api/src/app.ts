@@ -5,20 +5,20 @@ import { resolve } from 'node:path';
 import type { HealthResponse } from '@accmaps/shared';
 import type { Config } from './config.js';
 import type { Db } from './db.js';
-import { createParcoursService } from './parcours/application/parcours-service.js';
-import { FsGpxStorage } from './parcours/infrastructure/fs-gpx-storage.js';
-import { SqliteParcoursRepository } from './parcours/infrastructure/sqlite-parcours-repository.js';
+import { createRouteService } from './routes/application/route-service.js';
+import { FsGpxStorage } from './routes/infrastructure/fs-gpx-storage.js';
+import { SqliteRouteRepository } from './routes/infrastructure/sqlite-route-repository.js';
 import { createAuth } from './auth/auth.js';
 import { authRoutes, createSessionGuard } from './auth/http.js';
-import { parcoursRoutes } from './parcours/http/routes.js';
+import { routeEndpoints } from './routes/http/endpoints.js';
 
 export const VERSION = process.env.APP_VERSION ?? 'dev';
 
-/** `db` : base de l'application (parcours). `authDb` : base d'authentification, distincte. */
+/** `db`: application database (routes). `authDb`: authentication database, separate. */
 export async function buildApp(config: Config, db: Db, authDb: Db): Promise<FastifyInstance> {
   const app = Fastify({
     logger: config.NODE_ENV === 'test' ? false : { level: config.LOG_LEVEL },
-    // Derrière Nginx Proxy Manager : on fait confiance à X-Forwarded-*
+    // Behind Nginx Proxy Manager: trust X-Forwarded-*
     trustProxy: true,
   });
 
@@ -35,22 +35,22 @@ export async function buildApp(config: Config, db: Db, authDb: Db): Promise<Fast
     return { status, version: VERSION, db: dbStatus };
   });
 
-  // Racine de composition : seul endroit qui connaît les implémentations concrètes
-  const parcours = createParcoursService({
-    repo: new SqliteParcoursRepository(db),
+  // Composition root: the only place that knows the concrete implementations
+  const routes = createRouteService({
+    repo: new SqliteRouteRepository(db),
     storage: new FsGpxStorage(config.GPX_DIR),
   });
   const auth = createAuth(config, authDb);
   await app.register(authRoutes, { auth });
-  await app.register(parcoursRoutes, {
-    service: parcours,
+  await app.register(routeEndpoints, {
+    service: routes,
     guard: createSessionGuard(auth, config),
   });
 
   const webDist = config.WEB_DIST ? resolve(config.WEB_DIST) : undefined;
   if (webDist && existsSync(webDist)) {
     await app.register(fastifyStatic, { root: webDist });
-    // Fallback SPA : toute route non-API renvoie index.html
+    // SPA fallback: any non-API path returns index.html
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith('/api/')) return reply.code(404).send({ error: 'Not found' });
       return reply.sendFile('index.html');

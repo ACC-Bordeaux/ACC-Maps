@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { authed, createTestApp, login, ORIGIN, TEST_USER } from './helpers.js';
 
-describe('authentification', () => {
+describe('authentication', () => {
   const cleanups: Array<() => unknown> = [];
   afterEach(async () => {
     for (const c of cleanups.splice(0)) await c();
@@ -13,37 +13,37 @@ describe('authentification', () => {
   }
 
   const routes = [
-    ['GET', '/api/admin/parcours'],
-    ['GET', '/api/admin/parcours/1'],
-    ['POST', '/api/admin/parcours'],
-    ['POST', '/api/admin/parcours/analyse'],
+    ['GET', '/api/admin/routes'],
+    ['GET', '/api/admin/routes/1'],
+    ['POST', '/api/admin/routes'],
+    ['POST', '/api/admin/routes/analyse'],
   ] as const;
 
-  it.each(routes)('%s %s renvoie 401 sans session', async (method, url) => {
+  it.each(routes)('%s %s returns 401 without a session', async (method, url) => {
     const app = await setup();
     const res = await app.inject({ method, url });
     expect(res.statusCode).toBe(401);
     expect(res.json()).toMatchObject({ code: 'unauthenticated' });
   });
 
-  it('refuse un cookie de session invalide', async () => {
+  it('rejects an invalid session cookie', async () => {
     const app = await setup();
     const res = await app.inject({
-      url: '/api/admin/parcours',
+      url: '/api/admin/routes',
       headers: { cookie: 'better-auth.session_token=forge.signature' },
     });
     expect(res.statusCode).toBe(401);
   });
 
-  it('autorise l’accès après connexion', async () => {
+  it('allows access after sign-in', async () => {
     const app = await setup();
     const api = authed(app, await login(app));
-    const res = await api('/api/admin/parcours');
+    const res = await api('/api/admin/routes');
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ parcours: [] });
+    expect(res.json()).toEqual({ routes: [] });
   });
 
-  it('refuse une mauvaise connexion', async () => {
+  it('rejects a wrong password', async () => {
     const app = await setup();
     const res = await app.inject({
       method: 'POST',
@@ -54,7 +54,7 @@ describe('authentification', () => {
     expect(res.statusCode).toBe(401);
   });
 
-  it('n’ouvre pas l’inscription publique', async () => {
+  it('does not open public sign-up', async () => {
     const app = await setup();
     const res = await app.inject({
       method: 'POST',
@@ -63,24 +63,24 @@ describe('authentification', () => {
       payload: { email: 'intrus@x.test', name: 'Intrus', password: 'motdepasse-solide-2' },
     });
     expect(res.statusCode).toBeGreaterThanOrEqual(400);
-    // et le compte n'a pas été créé : connexion impossible
+    // and the account was not created: signing in is impossible
     await expect(
       login(app, { email: 'intrus@x.test', name: 'Intrus', password: 'motdepasse-solide-2' }),
     ).rejects.toThrow();
   });
 
-  it('refuse une écriture venant d’une origine inconnue (403)', async () => {
+  it('rejects a write from an unknown origin (403)', async () => {
     const app = await setup();
     const { cookie } = await login(app);
     const res = await app.inject({
       method: 'POST',
-      url: '/api/admin/parcours/analyse',
+      url: '/api/admin/routes/analyse',
       headers: { cookie, origin: 'https://evil.example' },
     });
     expect(res.statusCode).toBe(403);
   });
 
-  it('la déconnexion invalide la session', async () => {
+  it('sign-out invalidates the session', async () => {
     const app = await setup();
     const headers = await login(app);
     const out = await app.inject({
@@ -90,11 +90,11 @@ describe('authentification', () => {
       payload: {},
     });
     expect(out.statusCode).toBe(200);
-    const res = await app.inject({ url: '/api/admin/parcours', headers });
+    const res = await app.inject({ url: '/api/admin/routes', headers });
     expect(res.statusCode).toBe(401);
   });
 
-  it('/api/health reste public', async () => {
+  it('/api/health stays public', async () => {
     const app = await setup();
     expect((await app.inject('/api/health')).statusCode).toBe(200);
   });

@@ -7,7 +7,7 @@ import { authed, login } from './helpers.js';
 
 const SA = { email: 'Super@Acc.test', password: 'super-motdepasse-12' };
 
-describe('super admin au démarrage', () => {
+describe('super admin at startup', () => {
   const cleanups: Array<() => unknown> = [];
   afterEach(async () => {
     for (const c of cleanups.splice(0)) await c();
@@ -33,7 +33,7 @@ describe('super admin au démarrage', () => {
       role: string;
     }>;
 
-  it('crée le compte avec le rôle superadmin', async () => {
+  it('creates the account with the superadmin role', async () => {
     const { config, authDb } = setup();
     expect(await ensureSuperAdmin(config, authDb)).toBe('created');
     expect(users(authDb)).toEqual([
@@ -41,12 +41,12 @@ describe('super admin au démarrage', () => {
     ]);
   });
 
-  it('est idempotent et ne touche pas un compte existant', async () => {
+  it('is idempotent and leaves an existing account alone', async () => {
     const { config, authDb } = setup();
     await ensureSuperAdmin(config, authDb);
     const hash = () => authDb.prepare('select password from account').get();
     const before = hash();
-    // même e-mail, autre mot de passe et autre nom dans l'environnement : rien ne change
+    // same email, different password and name in the environment: nothing changes
     const changed = loadConfig({
       NODE_ENV: 'test',
       SUPERADMIN_EMAIL: SA.email,
@@ -59,7 +59,7 @@ describe('super admin au démarrage', () => {
     expect(hash()).toEqual(before);
   });
 
-  it('ne promeut pas un compte ordinaire qui porte déjà cet e-mail', async () => {
+  it('does not promote an ordinary account that already has this email', async () => {
     const { config, authDb } = setup();
     authDb
       .prepare(
@@ -67,17 +67,17 @@ describe('super admin au démarrage', () => {
       )
       .run();
     expect(await ensureSuperAdmin(config, authDb)).toBe('exists');
-    expect(users(authDb)[0]!.role).toBe('mappeur');
+    expect(users(authDb)[0]!.role).toBe('mapper');
   });
 
-  it('ne fait rien sans variables', async () => {
+  it('does nothing without variables', async () => {
     const { authDb } = setup();
     const none = loadConfig({ NODE_ENV: 'test', SUPERADMIN_EMAIL: '', SUPERADMIN_PASSWORD: '' });
     expect(await ensureSuperAdmin(none, authDb)).toBe('disabled');
     expect(users(authDb)).toEqual([]);
   });
 
-  it('le super admin peut se connecter et accéder à l’admin', async () => {
+  it('the super admin can sign in and reach the admin area', async () => {
     const { config, authDb } = setup();
     await ensureSuperAdmin(config, authDb);
     const db = openDb(':memory:');
@@ -86,30 +86,30 @@ describe('super admin au démarrage', () => {
     const app = await buildApp(config, db, authDb);
     cleanups.push(() => app.close());
     const api = authed(app, await login(app, { ...SA, name: 'x' }));
-    expect((await api('/api/admin/parcours')).statusCode).toBe(200);
+    expect((await api('/api/admin/routes')).statusCode).toBe(200);
   });
 
-  it('un compte créé par la CLI reste « mappeur »', async () => {
+  it('an account created by the CLI stays a "mapper"', async () => {
     const { config, authDb } = setup();
     const { createAuth } = await import('../src/auth/auth.js');
     await createAuth(config, authDb, { allowSignUp: true }).api.signUpEmail({
       body: { email: 'm@acc.test', name: 'M', password: 'motdepasse-solide-1' },
     });
-    expect(users(authDb)[0]!.role).toBe('mappeur');
+    expect(users(authDb)[0]!.role).toBe('mapper');
   });
 
   describe('configuration', () => {
-    it('refuse un e-mail sans mot de passe, et inversement', () => {
+    it('rejects an email without a password, and the reverse', () => {
       expect(() => loadConfig({ SUPERADMIN_EMAIL: SA.email })).toThrow('SUPERADMIN_PASSWORD');
       expect(() => loadConfig({ SUPERADMIN_PASSWORD: SA.password })).toThrow('SUPERADMIN_EMAIL');
     });
-    it('refuse un mot de passe trop court sans l’afficher', () => {
+    it('rejects a too-short password without printing it', () => {
       const attempt = () =>
         loadConfig({ SUPERADMIN_EMAIL: SA.email, SUPERADMIN_PASSWORD: 'court' });
-      expect(attempt).toThrow('SUPERADMIN_PASSWORD (au moins 12 caractères)');
+      expect(attempt).toThrow('SUPERADMIN_PASSWORD (at least 12 characters)');
       expect(attempt).not.toThrow(/court/);
     });
-    it('traite les variables vides comme absentes (compose)', () => {
+    it('treats empty variables as absent (compose)', () => {
       const c = loadConfig({
         SUPERADMIN_EMAIL: '',
         SUPERADMIN_PASSWORD: '',
@@ -118,7 +118,7 @@ describe('super admin au démarrage', () => {
       expect(c.SUPERADMIN_EMAIL).toBeUndefined();
       expect(c.BETTER_AUTH_SECRET).toContain('dev-only');
     });
-    it('en production, un secret vide reste refusé', () => {
+    it('in production, an empty secret is still rejected', () => {
       expect(() =>
         loadConfig({
           NODE_ENV: 'production',

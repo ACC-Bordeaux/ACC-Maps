@@ -1,15 +1,15 @@
 import { XMLParser } from 'fast-xml-parser';
 import type {
-  Creneau,
+  Discipline,
   Direction,
   GpxAnalysis,
   GpxStats,
   LatLon,
-  Pratique,
+  Slot,
   ProfilePoint,
   Relief,
 } from '@accmaps/shared';
-import { DIRECTIONS, PRATIQUES } from '@accmaps/shared';
+import { DIRECTIONS, DISCIPLINES } from '@accmaps/shared';
 import { GpxError } from './errors.js';
 
 interface Pt {
@@ -29,7 +29,7 @@ export function haversineM(a: LatLon, b: LatLon): number {
   return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-/** Cap initial de a vers b, en degrés (0 = nord, 90 = est). */
+/** Initial bearing from a to b, in degrees (0 = north, 90 = east). */
 export function bearingDeg(a: LatLon, b: LatLon): number {
   const dLon = rad(b[1] - a[1]);
   const y = Math.sin(dLon) * Math.cos(rad(b[0]));
@@ -69,7 +69,7 @@ function readPoints(xml: string): Pt[] {
   for (const trk of doc.gpx.trk ?? []) {
     for (const seg of trk.trkseg ?? []) raw.push(...(seg.trkpt ?? []));
   }
-  // Repli sur un itinéraire (<rte>) si le fichier n'a pas de trace enregistrée
+  // Fall back to a planned route (<rte>) when the file has no recorded track
   if (raw.length === 0) for (const rte of doc.gpx.rte ?? []) raw.push(...(rte.rtept ?? []));
 
   const pts: Pt[] = [];
@@ -92,7 +92,7 @@ function readPoints(xml: string): Pt[] {
   return pts;
 }
 
-/** Douglas-Peucker itératif, plan équirectangulaire local ; l'epsilon double jusqu'à tenir sous max points. */
+/** Iterative Douglas-Peucker on a local equirectangular plane; epsilon doubles until at most `max` points remain. */
 export function simplify(track: LatLon[], max: number): LatLon[] {
   if (track.length <= max) return track;
   const k = Math.cos(rad(track[0]![0]));
@@ -135,7 +135,7 @@ export function simplify(track: LatLon[], max: number): LatLon[] {
   }
 }
 
-/** Dénivelé positif avec hystérésis : les variations sous `threshold` m (bruit GPS/baro) sont ignorées. */
+/** Elevation gain with hysteresis: variations below `threshold` m (GPS/baro noise) are ignored. */
 export function elevationGain(eles: number[], threshold = 3): number {
   let gain = 0;
   let ref = eles[0]!;
@@ -150,29 +150,37 @@ export function elevationGain(eles: number[], threshold = 3): number {
   return gain;
 }
 
-/** Seuils en D+ par km. Hypothèse déduite des parcours de la maquette : ~5 m/km = plat, ~10 m/km = vallonné. */
+/** Thresholds in elevation gain per km. Assumption inferred from the mockup routes: ~5 m/km = flat, ~10 m/km = hilly. */
 export function classifyRelief(distanceM: number, gainM: number): Relief {
   const perKm = gainM / (distanceM / 1000);
-  if (perKm < 7) return 'plat';
-  if (perKm < 18) return 'vallonne';
-  return 'montagneux';
+  if (perKm < 7) return 'flat';
+  if (perKm < 18) return 'hilly';
+  return 'mountainous';
 }
 
-/** Seuils indicatifs déduits de la maquette ; le mappeur reste libre de cocher autre chose. */
-export function suggestCreneaux(distanceM: number): Creneau[] {
+/** Indicative thresholds inferred from the mockup; the mapper stays free to tick something else. */
+export function suggestSlots(distanceM: number): Slot[] {
   const km = distanceM / 1000;
-  if (km < 50) return ['mer_courte'];
-  if (km < 70) return ['mer_longue'];
-  if (km < 90) return ['we_courte'];
-  if (km <= 130) return ['we_longue'];
+  if (km < 50) return ['wed_short'];
+  if (km < 70) return ['wed_long'];
+  if (km < 90) return ['weekend_short'];
+  if (km <= 130) return ['weekend_long'];
   return [];
 }
 
-/** Convention de nommage des fichiers du club : 08112026_route_82km_813d.gpx */
-export function guessPratique(fileName: string): Pratique | null {
-  const m = /(?:^|[_\-. ])(route|gravel|vtt)(?:[_\-. ]|$)/i.exec(fileName);
-  const p = m?.[1]?.toLowerCase();
-  return PRATIQUES.find((x) => x === p) ?? null;
+/** The club's file naming convention is French: 08112026_route_82km_813d.gpx (route = road, vtt = mtb). */
+const DISCIPLINE_FROM_FILE_NAME: Record<string, Discipline> = {
+  route: 'road',
+  road: 'road',
+  gravel: 'gravel',
+  vtt: 'mtb',
+  mtb: 'mtb',
+};
+
+export function guessDiscipline(fileName: string): Discipline | null {
+  const m = /(?:^|[_\-. ])(route|road|gravel|vtt|mtb)(?:[_\-. ]|$)/i.exec(fileName);
+  const found = DISCIPLINE_FROM_FILE_NAME[m?.[1]?.toLowerCase() ?? ''];
+  return DISCIPLINES.find((d) => d === found) ?? null;
 }
 
 export function analyseGpx(xml: string, fileName: string, defaultName: string): GpxAnalysis {
@@ -186,7 +194,7 @@ export function analyseGpx(xml: string, fileName: string, defaultName: string): 
   const distanceM = cum[cum.length - 1]!;
   if (distanceM < 500) throw new GpxError('La trace fait moins de 500 m : fichier inattendu.');
 
-  // Altitude : exploitable seulement si presque tous les points en ont une
+  // Elevation: usable only when almost every point has one
   const withEle = pts.filter((p) => p.ele !== null).length;
   const hasEle = withEle >= pts.length * 0.9;
   let gain: number | null = null;
@@ -213,7 +221,7 @@ export function analyseGpx(xml: string, fileName: string, defaultName: string): 
     }
   }
 
-  // Sens de l'aller : cap vers le premier point situé à ~10 % du parcours (3 km max) du départ
+  // Outbound direction: bearing towards the first point ~10 % of the route (3 km max) from the start
   const lookahead = Math.min(3000, distanceM * 0.1);
   let k = 1;
   while (k < coords.length - 1 && haversineM(coords[0]!, coords[k]!) < lookahead) k++;
@@ -238,8 +246,8 @@ export function analyseGpx(xml: string, fileName: string, defaultName: string): 
     profile,
     suggestions: {
       name: defaultName,
-      pratique: guessPratique(fileName),
-      creneaux: suggestCreneaux(distanceM),
+      discipline: guessDiscipline(fileName),
+      slots: suggestSlots(distanceM),
     },
   };
 }

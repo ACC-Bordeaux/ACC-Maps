@@ -1,12 +1,6 @@
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
-import type {
-  ApiError,
-  GpxAnalysis,
-  Parcours,
-  ParcoursMeta,
-  ParcoursSummary,
-} from '@accmaps/shared';
+import type { ApiError, GpxAnalysis, Route, RouteMeta, RouteSummary } from '@accmaps/shared';
 
 export class ApiRequestError extends Error {
   constructor(
@@ -27,9 +21,9 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   }
   const body: unknown = await res.json().catch(() => null);
   if (res.status === 401) {
-    // Session expirée : retour à la connexion, puis sur la page courante
+    // Session expired: back to the sign-in page, then to the current page
     const back = encodeURIComponent(location.pathname);
-    // eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() + paramètre de requête
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() + query parameter
     void goto(`${resolve('/login')}?redirect=${back}`);
   }
   if (!res.ok) {
@@ -39,18 +33,18 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export const listParcours = () =>
-  request<{ parcours: ParcoursSummary[] }>('/api/admin/parcours').then((r) => r.parcours);
+export const listRoutes = () =>
+  request<{ routes: RouteSummary[] }>('/api/admin/routes').then((r) => r.routes);
 
 export function analyseGpx(file: File): Promise<GpxAnalysis> {
   const form = new FormData();
   form.append('file', file);
-  return request('/api/admin/parcours/analyse', { method: 'POST', body: form });
+  return request('/api/admin/routes/analyse', { method: 'POST', body: form });
 }
 
-export function createParcours(file: File, meta: ParcoursMeta): Promise<Parcours> {
+export function createRoute(file: File, meta: RouteMeta): Promise<Route> {
   const form = new FormData();
-  form.append('meta', JSON.stringify(meta)); // avant le fichier : lu en premier côté API
+  form.append('meta', JSON.stringify(meta)); // before the file: read first on the API side
   form.append('file', file);
-  return request('/api/admin/parcours', { method: 'POST', body: form });
+  return request('/api/admin/routes', { method: 'POST', body: form });
 }

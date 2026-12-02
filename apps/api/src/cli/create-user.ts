@@ -4,15 +4,15 @@ import { loadConfig } from '../config.js';
 import { AUTH_MIGRATIONS_DIR, migrate, openDb } from '../db.js';
 
 /**
- * Crée un compte mappeur : `create-user <email> <nom>`.
- * Le mot de passe vient de la variable USER_PASSWORD (≥ 12 caractères) ; sinon il est généré et affiché une fois.
- * En production : docker exec -it accmaps node apps/api/dist/cli/create-user.js <email> <nom>
+ * Creates a mapper account: `create-user <email> <name>`.
+ * The password comes from the USER_PASSWORD variable (≥ 12 characters); otherwise it is generated and shown once.
+ * In production: docker exec -it accmaps node apps/api/dist/cli/create-user.js <email> <name>
  */
 const [email, ...nameParts] = process.argv.slice(2);
 const name = nameParts.join(' ').trim();
 if (!email || !name) {
   console.error(
-    'Usage : create-user <email> <nom>   (mot de passe via USER_PASSWORD, sinon généré)',
+    'Usage: create-user <email> <name>   (password via USER_PASSWORD, otherwise generated)',
   );
   process.exit(1);
 }
@@ -28,10 +28,10 @@ try {
   await createAuth(config, db, { allowSignUp: true }).api.signUpEmail({
     body: { email, name, password },
   });
-  console.log(`Compte créé : ${email}`);
-  if (generated) console.log(`Mot de passe (à communiquer, affiché une seule fois) : ${password}`);
+  console.log(`Account created: ${email}`);
+  if (generated) console.log(`Password (hand it over, shown only once): ${password}`);
 } catch (err) {
-  console.error(`Échec : ${err instanceof Error ? err.message : String(err)}`);
+  console.error(`Failed: ${err instanceof Error ? err.message : String(err)}`);
   process.exitCode = 1;
 } finally {
   db.close();
