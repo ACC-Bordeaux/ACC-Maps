@@ -34,7 +34,10 @@
     </span>
     <h1>Bibliothèque des parcours</h1>
   </div>
-  <a class="btn" href={resolve('/admin/routes/new')}>+ Nouveau parcours</a>
+  <div class="header-actions">
+    <a class="btn ghost" href={resolve('/admin/routes/import')}>Importer un dossier</a>
+    <a class="btn" href={resolve('/admin/routes/new')}>+ Nouveau parcours</a>
+  </div>
 </header>
 
 {#if error}
@@ -133,6 +136,11 @@
 {/if}
 
 <style>
+  .header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
   header {
     display: flex;
     flex-wrap: wrap;
