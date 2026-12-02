@@ -60,7 +60,7 @@
   <section class="card" aria-label="Liste des parcours">
     <table>
       <colgroup>
-        <col />
+        <col class="nom" />
         <col class="pratique" />
         <col class="dist" />
         <col class="deniv" />
@@ -182,24 +182,27 @@
   table {
     width: 100%;
     min-width: 900px;
-    table-layout: fixed; /* colonnes de données à largeur fixe, « Parcours » prend le reste */
+    table-layout: fixed; /* largeurs en % : « Parcours » reste compact sur grand écran */
     border-collapse: collapse;
     font-size: 14px;
   }
+  col.nom {
+    width: 32%;
+  }
   col.pratique {
-    width: 120px;
+    width: 14%;
   }
   col.dist {
-    width: 110px;
+    width: 12%;
   }
   col.deniv {
-    width: 100px;
+    width: 10%;
   }
   col.creneau {
-    width: 150px;
+    width: 18%;
   }
   col.date {
-    width: 120px;
+    width: 14%;
   }
   th {
     text-align: left;
