@@ -45,7 +45,7 @@ Flux : push sur `main` → GitHub Actions construit et pousse `ghcr.io/acc-borde
 
 Mise en place initiale :
 
-1. GitHub : rendre le package GHCR **public** (image sans secret), sinon `docker login ghcr.io` sur chaussette avec un PAT `read:packages`.
+1. GHCR : package privé. Sur chaussette, `docker login ghcr.io -u <user-github>` avec un PAT classic `read:packages` (à renouveler à son expiration). Watchtower relit ce fichier `~/.docker/config.json` (monté dans le compose). Alternative : rendre le package public, l'image ne contient aucun secret.
 2. Sur chaussette : `mkdir -p /srv/accmaps`, y copier `deploy/docker-compose.yml`, créer `.env` depuis `deploy/.env.example` (`chmod 600`), puis `docker compose up -d`.
 3. DNS OVH : CNAME `accmaps.sassounet.ovh` → `sassounet.ovh.`
 4. Nginx Proxy Manager : proxy host `accmaps.sassounet.ovh` → `http://chaussette.sassounet.ovh:3010` (le port 3000 est pris par Gitea), certificat Let's Encrypt, Force SSL.
