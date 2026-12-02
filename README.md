@@ -28,9 +28,20 @@ En production, l'API sert aussi le build du front (`WEB_DIST`) : un seul contene
 - **CI/CD** : le push de l'image vers GHCR utilise le `GITHUB_TOKEN` automatique. Aucun secret de déploiement (déploiement pull-based).
 - **Runtime** : `/srv/accmaps/.env` sur chaussette (`chmod 600`), jamais dans l'image ni dans GitHub. L'API valide l'environnement au démarrage et n'affiche jamais les valeurs.
 
-## Déploiement (chaussette)
+## Environnements et images
 
-Flux : push sur `main` → GitHub Actions construit et pousse `ghcr.io/acc-bordeaux/acc-maps:latest` → Watchtower sur chaussette détecte la nouvelle image (≤ 5 min) et redémarre le conteneur.
+| Environnement | Hôte            | Déclencheur      | Image GHCR                                        |
+| ------------- | --------------- | ---------------- | ------------------------------------------------- |
+| DEV           | chaussette      | push sur `main`  | `ghcr.io/acc-bordeaux/acc-maps:dev` (et `:<sha>`) |
+| PROD          | VPS (à définir) | tag git `vX.Y.Z` | `:X.Y.Z`, `:X.Y` et `:latest`                     |
+
+`:latest` désigne la dernière version publiée, pas le dernier commit. La PROD épingle toujours un numéro de version.
+
+Publier une version : `git tag v0.1.0 && git push origin v0.1.0`.
+
+## Déploiement DEV (chaussette)
+
+Flux : push sur `main` → GitHub Actions construit et pousse `ghcr.io/acc-bordeaux/acc-maps:dev` → Watchtower sur chaussette détecte la nouvelle image (≤ 5 min) et redémarre le conteneur.
 
 Mise en place initiale :
 

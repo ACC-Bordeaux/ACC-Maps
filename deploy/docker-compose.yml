@@ -1,7 +1,7 @@
 # À copier sur chaussette dans /srv/accmaps/ avec un fichier .env (chmod 600) à côté.
 services:
   accmaps:
-    image: ghcr.io/acc-bordeaux/acc-maps:latest
+    image: ghcr.io/acc-bordeaux/acc-maps:dev
     container_name: accmaps
     restart: unless-stopped
     env_file: .env
@@ -15,7 +15,7 @@ services:
     labels:
       - com.centurylinklabs.watchtower.enable=true
 
-  # Option A : pull-based. Surveille GHCR et redémarre le conteneur quand une nouvelle image `latest` sort.
+  # Option A : pull-based. Surveille GHCR et redémarre le conteneur quand une nouvelle image `:dev` sort.
   # Aucun accès SSH ni secret de déploiement côté GitHub.
   watchtower:
     image: ghcr.io/nicholas-fedor/watchtower:latest

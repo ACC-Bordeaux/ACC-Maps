@@ -2,11 +2,12 @@ name: Release
 on:
   push:
     branches: [main]
+    tags: ['v*']
 permissions:
   contents: read
   packages: write
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   image:
@@ -19,13 +20,23 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }} # token automatique : aucun PAT à stocker
+      # main    -> :dev et :<sha>              (DEV, suivi automatiquement par chaussette)
+      # v1.2.3  -> :1.2.3, :1.2 et :latest     (PROD, version épinglée à la main)
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/acc-bordeaux/acc-maps
+          tags: |
+            type=raw,value=dev,enable={{is_default_branch}}
+            type=sha,format=long
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
       - uses: docker/build-push-action@v6
         with:
           context: .
           push: true
-          build-args: APP_VERSION=${{ github.sha }}
-          tags: |
-            ghcr.io/acc-bordeaux/acc-maps:latest
-            ghcr.io/acc-bordeaux/acc-maps:${{ github.sha }}
+          build-args: APP_VERSION=${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
