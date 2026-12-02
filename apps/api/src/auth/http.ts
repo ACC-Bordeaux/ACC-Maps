@@ -1,3 +1,4 @@
+import { fromNodeHeaders } from 'better-auth/node';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Auth } from './auth.js';
 import type { Config } from '../config.js';
@@ -11,13 +12,9 @@ export async function authRoutes(app: FastifyInstance, opts: { auth: Auth }) {
     async handler(req, reply) {
       // Fastify → standard fetch Request → Response → Fastify
       const url = new URL(req.url, `${req.protocol}://${req.hostname}`);
-      const headers = new Headers();
-      for (const [k, v] of Object.entries(req.headers)) {
-        if (v !== undefined) headers.append(k, Array.isArray(v) ? v.join(', ') : v);
-      }
       const request = new Request(url, {
         method: req.method,
-        headers,
+        headers: fromNodeHeaders(req.headers),
         body: req.body === undefined ? undefined : JSON.stringify(req.body),
       });
       const response = await auth.handler(request);
@@ -48,11 +45,7 @@ export function createSessionGuard(auth: Auth, config: Config): SessionGuard {
     if (!SAFE.has(req.method) && origin && !allowed.has(origin)) {
       return reply.code(403).send({ error: 'Origine non autorisée.', code: 'forbidden_origin' });
     }
-    const headers = new Headers();
-    for (const [k, v] of Object.entries(req.headers)) {
-      if (v !== undefined) headers.append(k, Array.isArray(v) ? v.join(', ') : v);
-    }
-    const session = await auth.api.getSession({ headers });
+    const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
     if (!session) {
       return reply.code(401).send({ error: 'Authentification requise.', code: 'unauthenticated' });
     }
