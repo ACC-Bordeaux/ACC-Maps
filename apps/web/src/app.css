@@ -1,0 +1,27 @@
+@import '@fontsource/arimo/400.css';
+@import '@fontsource/arimo/700.css';
+
+/* Charte ACC Bordeaux 2026 : duo de bleus, blanc, Arimo. Pas de rouge : le pointillé signale l'incomplet. */
+:root {
+  --bleu-profond: #04073c;
+  --bleu-clair: #70b1db;
+  --voile: #ebf4fa;
+  --blanc: #ffffff;
+  font-family: Arimo, system-ui, sans-serif;
+  color: var(--bleu-profond);
+}
+body {
+  margin: 0;
+  background: var(--voile);
+}
+:focus-visible {
+  outline: 3px solid var(--bleu-clair);
+  outline-offset: 2px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

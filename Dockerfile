@@ -18,6 +18,7 @@ ENV NODE_ENV=production \
     PORT=3000 \
     HOST=0.0.0.0 \
     DATABASE_PATH=/data/accmaps.db \
+    GPX_DIR=/data/gpx \
     WEB_DIST=/app/web
 WORKDIR /app
 COPY --from=build /app/node_modules node_modules

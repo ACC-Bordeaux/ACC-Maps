@@ -51,4 +51,4 @@ Mise en place initiale :
 4. Nginx Proxy Manager : proxy host `accmaps.sassounet.ovh` → `http://chaussette.sassounet.ovh:3010` (le port 3000 est pris par Gitea), certificat Let's Encrypt, Force SSL.
 5. Vérifier : `curl https://accmaps.sassounet.ovh/api/health`
 
-Les données SQLite vivent dans le volume Docker `accmaps-data` (`/data/accmaps.db`) : elles survivent aux redéploiements.
+Les données SQLite et les fichiers GPX des parcours vivent dans le volume Docker `accmaps-data` (`/data/accmaps.db`, `/data/gpx/`) : ils survivent aux redéploiements. Pensez à sauvegarder les deux ensemble.

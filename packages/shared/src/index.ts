@@ -3,3 +3,5 @@ export interface HealthResponse {
   version: string;
   db: 'ok' | 'error';
 }
+
+export * from './parcours.js';

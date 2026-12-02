@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import type { HealthResponse } from '@accmaps/shared';
 import type { Config } from './config.js';
 import type { Db } from './db.js';
+import { parcoursRoutes } from './parcours/routes.js';
 
 export const VERSION = process.env.APP_VERSION ?? 'dev';
 
@@ -26,6 +27,8 @@ export async function buildApp(config: Config, db: Db): Promise<FastifyInstance>
     if (status !== 'ok') reply.code(503);
     return { status, version: VERSION, db: dbStatus };
   });
+
+  await app.register(parcoursRoutes, { config, db });
 
   const webDist = config.WEB_DIST ? resolve(config.WEB_DIST) : undefined;
   if (webDist && existsSync(webDist)) {
