@@ -1,0 +1,35 @@
+<script lang="ts">
+  import L from 'leaflet';
+  import 'leaflet/dist/leaflet.css';
+  import type { LatLon } from '@accmaps/shared';
+
+  let { track, label }: { track: LatLon[]; label: string } = $props();
+  let el: HTMLDivElement;
+
+  $effect(() => {
+    const map = L.map(el, { scrollWheelZoom: false });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).addTo(map);
+    const line = L.polyline(track, { color: '#04073c', weight: 4, lineJoin: 'round' }).addTo(map);
+    L.circleMarker(track[0]!, {
+      radius: 7,
+      color: '#04073c',
+      weight: 2,
+      fillColor: '#fff',
+      fillOpacity: 1,
+    }).addTo(map);
+    map.fitBounds(line.getBounds(), { padding: [20, 20] });
+    return () => map.remove();
+  });
+</script>
+
+<div bind:this={el} role="img" aria-label={label}></div>
+
+<style>
+  div {
+    width: 100%;
+    height: 100%;
+  }
+</style>

@@ -13,7 +13,7 @@
   import { analyseGpx, ApiRequestError, createParcours } from '../../../../lib/api.js';
   import { formatKm, formatMeters } from '../../../../lib/format.js';
   import ElevationProfile from '../../../../lib/ElevationProfile.svelte';
-  import TrackPreview from '../../../../lib/TrackPreview.svelte';
+  import TrackMap from '../../../../lib/TrackMap.svelte';
 
   const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -247,7 +247,7 @@
     <div class="card preview">
       <div class="map">
         {#if analysis}
-          <TrackPreview track={analysis.track} label="Aperçu du tracé" width={320} height={200} />
+          <TrackMap track={analysis.track} label="Aperçu du tracé sur la carte" />
         {:else}
           <p class="muted placeholder">L'aperçu du tracé apparaît dès que le fichier est lu.</p>
         {/if}
@@ -491,7 +491,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 12px;
+    padding: 0;
     box-sizing: border-box;
   }
   .placeholder {
