@@ -9,14 +9,41 @@ packages/shared  Types partagés API/front
 deploy/          docker-compose de prod (chaussette)
 ```
 
-## Lancer l'appli en local (Docker)
+## Démarrer en local (Docker)
 
-```sh
-docker compose -f docker-compose.dev.yml up -d --build   # http://localhost:3000, espace admin sur /admin
-docker compose -f docker-compose.dev.yml down            # arrêter
-```
+Prérequis : Docker. C'est le moyen le plus simple d'avoir l'appli complète (API + front) sur une base de dev.
 
-Les données de dev sont dans `./data-dev` (versionné). Pour créer un super admin au démarrage, renseigner `SUPERADMIN_EMAIL` et `SUPERADMIN_PASSWORD` dans un `.env` à la racine (voir `.env.example`). Détails plus bas et dans `AGENTS.md`.
+1. **Créer son `.env`** (jamais commité) :
+
+   ```sh
+   cp .env.example .env
+   ```
+
+2. **Y décommenter et remplir les deux lignes du super admin** (le seul réglage utile pour Docker) :
+
+   ```sh
+   SUPERADMIN_EMAIL=vous@example.org
+   SUPERADMIN_PASSWORD=<12 caractères minimum>
+   ```
+
+   Le mot de passe doit faire **12 caractères minimum**, sinon l'API refuse de démarrer et le conteneur s'arrête aussitôt. Le reste du `.env` ne sert qu'à `npm run dev` : Docker l'ignore.
+
+3. **Lancer** :
+
+   ```sh
+   docker compose -f docker-compose.dev.yml up -d --build
+   ```
+
+4. **Ouvrir** http://localhost:3000/admin et se connecter avec l'e-mail et le mot de passe du `.env`.
+
+Arrêter : `docker compose -f docker-compose.dev.yml down`.
+
+À savoir :
+
+- Le super admin est créé au démarrage **s'il n'existe pas** et n'est jamais modifié ensuite : changer le mot de passe dans le `.env` n'a pas d'effet sur un compte existant (voir `AGENTS.md`).
+- Un compte de dev partagé existe déjà dans la base versionnée : `dev@accmaps.test` / `dev-accmaps-2026`. On peut s'en servir sans rien remplir.
+- Les données (base `data-dev/accmaps.db`, GPX dans `data-dev/gpx/`) sont **versionnées** : c'est la base de dev partagée, lire la section « Base de dev versionnée » de `AGENTS.md` avant de commiter. Consultation : `sqlite3 -readonly data-dev/accmaps.db`.
+- **Le site ne répond pas ?** `docker compose -f docker-compose.dev.yml logs` : une erreur `Configuration invalide : …` indique la variable à corriger.
 
 ## Développement
 
@@ -24,14 +51,12 @@ Prérequis : Node 26 (LTS) (`nvm use`).
 
 ```sh
 npm ci
-cp .env.example .env   # optionnel
+cp .env.example .env   # + SUPERADMIN_* pour avoir un compte admin
 npm run dev            # API :3000, front :5173 (proxy /api)
 npm run lint && npm run typecheck && npm test && npm run build
 ```
 
-Espace admin : http://localhost:5173/admin (ou `/admin` sur :3000), réservé aux comptes existants. Chaque développeur peut définir `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD` dans son `.env` (voir `.env.example`) : le super admin est créé au démarrage s'il n'existe pas. Autres comptes : `npm run user:create -w @accmaps/api -- <email> <nom>` ; le compte de dev partagé est décrit dans `AGENTS.md`.
-
-Dans Docker, en local : `docker compose -f docker-compose.dev.yml up --build` (http://localhost:3000). Les données vivent dans `./data-dev` (base `data-dev/accmaps.db`, GPX dans `data-dev/gpx/`), versionnées : c'est la base de dev partagée (voir `AGENTS.md`). Consultables avec `sqlite3 -readonly data-dev/accmaps.db`.
+Espace admin : http://localhost:5173/admin (ou `/admin` sur :3000), réservé aux comptes existants : définir `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD` dans le `.env` (voir ci-dessus). Autres comptes : `npm run user:create -w @accmaps/api -- <email> <nom>` ; le compte de dev partagé est décrit dans `AGENTS.md`.
 
 En production, l'API sert aussi le build du front (`WEB_DIST`) : un seul conteneur, pas de CORS.
 
