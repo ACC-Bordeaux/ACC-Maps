@@ -3,7 +3,11 @@ import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const MIGRATIONS_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../migrations');
+const MIGRATIONS_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../migrations');
+/** Base de l'application (parcours…) : peut être versionnée en dev (data-dev/), ne contient rien de sensible. */
+export const APP_MIGRATIONS_DIR = resolve(MIGRATIONS_ROOT, 'app');
+/** Base d'authentification (comptes, sessions) : jamais versionnée. */
+export const AUTH_MIGRATIONS_DIR = resolve(MIGRATIONS_ROOT, 'auth');
 
 export type Db = Database.Database;
 
@@ -16,8 +20,8 @@ export function openDb(path: string): Db {
   return db;
 }
 
-/** Applique les fichiers migrations/NNNN_*.sql non encore appliqués, chacun dans une transaction. */
-export function migrate(db: Db, dir = MIGRATIONS_DIR): string[] {
+/** Applique les fichiers NNNN_*.sql de `dir` non encore appliqués à `db`, chacun dans une transaction. */
+export function migrate(db: Db, dir: string): string[] {
   db.exec(
     `CREATE TABLE IF NOT EXISTS schema_migrations (
        name TEXT PRIMARY KEY,

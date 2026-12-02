@@ -41,20 +41,19 @@ http/             routes Fastify : lecture de la requête, validation Zod, tradu
 - Les erreurs métier (`GpxError`, `DuplicateParcoursError`, `ParcoursNotFoundError`) sont levées par le domaine et l'application ; seule la couche `http` les traduit (422, 409, 404).
 - Pas de classe par cas d'usage ni d'entités : un service par module, et les types de `@accmaps/shared` servent de modèle. Ajouter de la structure seulement quand un besoin réel apparaît.
 - Tester les cas d'usage avec des doublures en mémoire (`test/parcours-service.test.ts`) ; garder quelques tests d'intégration via `app.inject` (`test/parcours.test.ts`).
-- Nouveau module = même découpage, nouvelle migration `apps/api/migrations/NNNN_*.sql`. Ne jamais modifier une migration déjà appliquée.
+- Nouveau module = même découpage, nouvelle migration dans `apps/api/migrations/app/NNNN_*.sql` (base de l'app) ou `migrations/auth/` (base d'authentification). Ne jamais modifier une migration déjà appliquée.
 
 ## Authentification (Better Auth)
 
 - **Tout `/admin` (front) et `/api/admin/*` (API) exige une session.** Seuls `/api/health`, `/api/auth/*`, `/login` et l'accueil sont publics.
-- Better Auth, e-mail + mot de passe (≥ 12 caractères), session en cookie (7 jours). Tables `user`, `session`, `account`, `verification` créées par `migrations/0003_auth.sql` (schéma généré avec `getMigrations()`, gardé sous notre système de migrations).
+- Better Auth, e-mail + mot de passe (≥ 12 caractères), session en cookie (7 jours). Tables `user` (avec `role`), `session`, `account`, `verification` créées par `migrations/auth/0001_auth.sql` (schéma généré avec `getMigrations()`, gardé sous notre système de migrations). Elles vivent dans la **base AUTH**, distincte de la base de l'app (voir « Deux bases de données »).
 - **Pas d'inscription publique** (`disableSignUp`). Les comptes sont créés à la main : `npm run user:create -w @accmaps/api -- <email> <nom>` (mot de passe via `USER_PASSWORD`, sinon généré et affiché une fois). Dans Docker : `docker exec -e USER_PASSWORD=... <conteneur> node apps/api/dist/cli/create-user.js <email> <nom>`.
 - Côté API (`apps/api/src/auth/`) : `auth.ts` (configuration), `http.ts` (routes `/api/auth/*` et **garde de session**). Le garde est un hook `onRequest` du module `parcours` : 401 sans session, avant même de lire un upload ; 403 si une écriture vient d'une origine inconnue (en plus du `SameSite=Lax`). **Tout nouveau module d'admin doit enregistrer ce garde.** Il est injecté depuis `app.ts`, le domaine et l'application ne connaissent pas l'authentification.
 - Côté front : `lib/auth-client.ts` (client Svelte), `routes/admin/+layout.ts` redirige vers `/login?redirect=…` sans session (le chemin de retour est limité à `/admin…`), `lib/api.ts` renvoie vers la connexion sur un 401 (session expirée).
 - **Configuration** : `BETTER_AUTH_SECRET` (≥ 32 caractères) et `BETTER_AUTH_URL` sont **obligatoires en production** (l'API refuse de démarrer sans). Hors production, des valeurs de repli sont utilisées. `TRUSTED_ORIGINS` (défaut `http://localhost:5173`, le front Vite). Chaque environnement a son propre secret, jamais dans le dépôt.
-- **Compte de développement local** : `DEV_USER_EMAIL` / `DEV_USER_PASSWORD` (valeurs par défaut **actives dans `.env.example`** : `dev@accmaps.test` / `dev-accmaps-2026`, mot de passe public volontairement). `auth/bootstrap.ts` (`ensureDevUser`, appelé par `server.ts`) crée ce compte `mappeur` au démarrage s'il n'existe pas. **Garde-fou dans `config.ts`** : si ces variables sont définies alors que `BETTER_AUTH_URL` n'est pas `localhost` / `127.0.0.1`, l'API refuse de démarrer. Ne jamais les mettre dans le `.env` de chaussette ni de la prod (`deploy/.env.example` le rappelle).
-- **Super admin des environnements déployés** : `SUPERADMIN_EMAIL` et `SUPERADMIN_PASSWORD` (≥ 12 caractères, toujours ensemble), à mettre dans le `.env` de l'hôte (chaussette, prod) : `ensureSuperAdmin` crée un compte `superadmin` s'il n'existe pas. `SUPERADMIN_NAME` est optionnel. **Ne pas s'en servir en local avec le Docker de dev** : le compte irait dans la base partagée versionnée `data-dev/`. Pas de secrets GitHub pour ça (GitHub ne permet pas de relire un secret, le déploiement est pull-based). Chaque environnement a ses propres identifiants.
-- **Idempotence** : un compte existant avec le même e-mail n'est jamais modifié (ni mot de passe, ni rôle) : changer le mot de passe dans le `.env` n'a aucun effet ; supprimer la ligne `user` (et son `account`) pour le recréer. Le rôle est la colonne `user.role` (`mappeur` par défaut, migration 0004) ; aucune route ne distingue encore les rôles.
-- Tests : `test/helpers.ts` crée une app avec un compte et une session ; `test/auth.test.ts` couvre 401, cookie forgé, origine inconnue, inscription fermée, déconnexion ; `test/bootstrap.test.ts` couvre le super admin, le compte de dev et le garde-fou localhost.
+- **Un seul mécanisme de compte initial : `SUPERADMIN_EMAIL` + `SUPERADMIN_PASSWORD`** (≥ 12 caractères, toujours ensemble ; `SUPERADMIN_NAME` optionnel). Au démarrage, `auth/bootstrap.ts` (`ensureSuperAdmin`, appelé par `server.ts`) crée ce compte de rôle `superadmin` dans la base AUTH **s'il n'existe pas**. Chaque développeur le renseigne dans **son** `.env` local (voir `.env.example`) et redémarre ; sur chaussette et en prod, on le saisit **à la main** dans le `.env` de l'hôte. Pas de secrets GitHub (GitHub ne permet pas de relire un secret, et le déploiement est pull-based). Chaque environnement a ses propres identifiants. Il n'existe **aucun compte par défaut ni mot de passe publié dans le dépôt**.
+- **Idempotence** : un compte existant avec le même e-mail n'est jamais modifié (ni mot de passe, ni rôle) : changer le mot de passe dans le `.env` n'a aucun effet ; supprimer la ligne `user` de la base AUTH (et son `account`) pour le recréer. Le rôle est la colonne `user.role` (`mappeur` par défaut) ; aucune route ne distingue encore les rôles.
+- Tests : `test/helpers.ts` crée une app avec un compte et une session ; `test/auth.test.ts` couvre 401, cookie forgé, origine inconnue, inscription fermée, déconnexion ; `test/bootstrap.test.ts` couvre le super admin et la validation de sa configuration ; `test/databases.test.ts` verrouille la séparation des deux bases.
 - Prévu plus tard : connexion Slack (secrets `SLACK_CLIENT_ID` / `SLACK_CLIENT_SECRET` dans le `.env` de l'hôte).
 
 ## Parcours et fichiers GPX
@@ -63,7 +62,7 @@ http/             routes Fastify : lecture de la requête, validation Zod, tradu
 - La base ne contient pas le fichier : métadonnées saisies, valeurs calculées, tracé simplifié (≤ 400 points), miniature (≤ 60 points), profil altimétrique (200 points). La liste et l'aperçu ne relisent donc jamais le GPX.
 - Doublons : refus par SHA-256 du fichier (409). La détection des quasi-doublons n'est pas faite.
 - Base et fichiers se sauvegardent ensemble : tout `/data`.
-- En local, `npm run dev` écrit dans `apps/api/data/` (non versionné) ; le Docker de dev utilise `data-dev/` (versionné, voir ci-dessous).
+- En local, `npm run dev` écrit dans `apps/api/data/` (non versionné, base de l'app **et** `auth.db`) ; le Docker de dev utilise `data-dev/` pour la base de l'app (versionné) et `data-local/` pour la base AUTH (non versionné), voir ci-dessous.
 - Changer l'algorithme de calcul (relief, simplification) ne met pas la base à jour : il faudra un script qui relit les GPX.
 - Flux d'ajout : `POST /api/admin/parcours/analyse` (lit le GPX, ne stocke rien) → formulaire → `POST /api/admin/parcours` (multipart : champ `meta` JSON **avant** le champ `file`, puis le fichier).
 
@@ -93,17 +92,26 @@ Charte ACC Bordeaux 2026 (maquettes : https://claude.ai/artifact/PE7K9GXHfRDtQ5M
 - Composants arrondis (boutons et champs 20 px de rayon, cartes 16 px).
 - Le logo officiel n'est pas intégré (texte « ACC BORDEAUX » en attendant).
 
-## Base de dev versionnée (`data-dev/`)
+## Deux bases de données (`data-dev/` versionnée, `data-local/` non)
 
-`data-dev/` contient la base SQLite (`accmaps.db`) et les GPX (`gpx/`) de développement. Il est **versionné** pour que toute l'équipe (Arnaud et Maxime) travaille sur les mêmes parcours. Il est monté sur `/data` par `docker-compose.dev.yml` uniquement, jamais par `deploy/docker-compose.yml` (DEV chaussette et PROD ont leurs propres volumes).
+L'API ouvre **deux bases SQLite distinctes**, chacune avec ses migrations et sa table `schema_migrations` :
+
+| Base                   | Contenu                                 | Migrations         | Config                                                              | Versionnée en dev          |
+| ---------------------- | --------------------------------------- | ------------------ | ------------------------------------------------------------------- | -------------------------- |
+| **App** (`accmaps.db`) | parcours, métadonnées, tracés           | `migrations/app/`  | `DATABASE_PATH`                                                     | **oui** : `data-dev/`      |
+| **AUTH** (`auth.db`)   | comptes, mots de passe hachés, sessions | `migrations/auth/` | `AUTH_DATABASE_PATH` (défaut : `auth.db` à côté de `DATABASE_PATH`) | **jamais** : `data-local/` |
+
+Pourquoi : la base de dev partagée ne doit contenir aucune donnée sensible (hash de mot de passe, sessions) et ne doit pas changer à chaque connexion. Il n'y a pas de clé étrangère entre les deux bases (impossible en SQLite) : si on référence un jour un utilisateur depuis les parcours (« créé par »), ce sera un identifiant simple, sans contrainte. `test/databases.test.ts` vérifie qu'aucune table de compte n'existe dans la base de l'app.
+
+`data-dev/` contient la base de l'app (`accmaps.db`) et les GPX (`gpx/`) de développement, **versionnés** pour que toute l'équipe (Arnaud et Maxime) travaille sur les mêmes parcours. Monté sur `/data` par `docker-compose.dev.yml` uniquement, jamais par `deploy/docker-compose.yml` (DEV chaussette et PROD ont leurs propres volumes ; en déploiement `accmaps.db`, `auth.db` et `gpx/` sont tous dans `/data`, à sauvegarder ensemble).
 
 - **Données de test seulement** : jamais de données réelles d'adhérents ni de secret.
-- **Compte de dev** : `dev@accmaps.test` / `dev-accmaps-2026` (voir `.env.example`), seul compte attendu dans cette base. **Ne pas y créer de compte personnel ni de super admin** (ex. via `SUPERADMIN_*`) : l'e-mail et l'empreinte du mot de passe seraient commités dans un dépôt public. Les sessions sont signées avec le secret de repli du `docker-compose.dev.yml` : ne pas le changer sans prévenir (il suffit de se reconnecter). Une connexion écrit une ligne dans `session` : la supprimer avant de commiter.
+- **Aucun compte dans `data-dev/`.** Les comptes vont dans `data-local/auth.db` (dossier ignoré par Git et par Docker, gardé par un `.gitkeep`), créés par `SUPERADMIN_*` de votre `.env`. Se connecter ne modifie donc plus la base versionnée.
 - `accmaps.db-wal` et `accmaps.db-shm` sont ignorés par Git. Avant de commiter la base, arrêter l'appli (`docker compose -f docker-compose.dev.yml down`) pour que SQLite fusionne le WAL, ou lancer `sqlite3 data-dev/accmaps.db "PRAGMA wal_checkpoint(TRUNCATE);"`. Sinon des écritures récentes manquent dans le fichier commité.
 - `accmaps.db` est binaire (`.gitattributes`) : **Git ne sait pas fusionner deux versions**. Ne commiter la base que si l'on a vraiment changé les données, et prévenir l'autre avant. En cas de conflit sur `accmaps.db` ou `gpx/`, garder une des deux versions (`git checkout --theirs|--ours data-dev/`) puis ré-ajouter à la main ce qui manque ; ne pas tenter de résoudre dans le fichier.
 - Un GPX ajouté dans l'appli crée une ligne en base **et** un fichier dans `gpx/` : les commiter ensemble.
 - Les migrations s'appliquent au démarrage de l'API : après un `git pull` qui apporte une migration, relancer l'appli met la base de dev à jour (et la modifie, donc à recommiter).
-- Repartir de zéro : arrêter l'appli, `git checkout -- data-dev` (retour à la version commitée), ou supprimer le dossier pour une base vide.
+- Repartir de zéro : arrêter l'appli, `git checkout -- data-dev` (retour à la version commitée). Pour recréer son compte : supprimer `data-local/auth.db*` et redémarrer.
 
 ## Tests, qualité
 

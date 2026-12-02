@@ -1,7 +1,8 @@
--- Better Auth : utilisateurs, sessions, comptes (mot de passe haché) et jetons de vérification.
--- Schéma généré avec getMigrations() de better-auth pour la configuration e-mail + mot de passe.
--- Les comptes sont créés par un administrateur (npm run user:create), pas d'inscription publique.
-create table "user" ("id" text not null primary key, "name" text not null, "email" text not null unique, "emailVerified" integer not null, "image" text, "createdAt" date not null, "updatedAt" date not null);
+-- Base AUTH (auth.db, non versionnée) : utilisateurs, sessions, comptes (mot de passe haché) et jetons de vérification.
+-- Schéma généré avec getMigrations() de better-auth pour la configuration e-mail + mot de passe, plus la colonne role.
+-- Séparée de la base de l'app (parcours) : rien de sensible ne doit se retrouver dans la base de dev versionnée.
+-- Les comptes sont créés par SUPERADMIN_* au démarrage ou par npm run user:create ; pas d'inscription publique.
+create table "user" ("id" text not null primary key, "name" text not null, "email" text not null unique, "emailVerified" integer not null, "image" text, "role" text not null default 'mappeur', "createdAt" date not null, "updatedAt" date not null);
 
 create table "session" ("id" text not null primary key, "expiresAt" date not null, "token" text not null unique, "createdAt" date not null, "updatedAt" date not null, "ipAddress" text, "userAgent" text, "userId" text not null references "user" ("id") on delete cascade);
 

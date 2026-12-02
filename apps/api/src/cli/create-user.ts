@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { createAuth } from '../auth/auth.js';
 import { loadConfig } from '../config.js';
-import { migrate, openDb } from '../db.js';
+import { AUTH_MIGRATIONS_DIR, migrate, openDb } from '../db.js';
 
 /**
  * Crée un compte mappeur : `create-user <email> <nom>`.
@@ -18,8 +18,8 @@ if (!email || !name) {
 }
 
 const config = loadConfig();
-const db = openDb(config.DATABASE_PATH);
-migrate(db);
+const db = openDb(config.AUTH_DATABASE_PATH);
+migrate(db, AUTH_MIGRATIONS_DIR);
 
 const generated = !process.env.USER_PASSWORD;
 const password = process.env.USER_PASSWORD ?? randomBytes(15).toString('base64url');
