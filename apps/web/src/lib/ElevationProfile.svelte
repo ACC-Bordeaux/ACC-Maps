@@ -2,24 +2,96 @@
   import type { ProfilePoint } from '@accmaps/shared';
   import { profilePath } from './geo.js';
 
-  let { profile, label }: { profile: ProfilePoint[]; label: string } = $props();
+  let {
+    profile,
+    label,
+    onhover,
+  }: {
+    profile: ProfilePoint[];
+    label: string;
+    /** Position survolée en proportion de la distance (0..1), null quand le survol s'arrête */
+    onhover?: (fraction: number | null) => void;
+  } = $props();
+
   const p = $derived(profilePath(profile, 600, 80));
+  let hover = $state<{ f: number; km: number; ele: number } | null>(null);
+
+  function move(e: PointerEvent) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    const pt = profile[Math.round(f * (profile.length - 1))]!; // profil échantillonné à pas régulier
+    hover = { f, km: pt[0], ele: pt[1] };
+    onhover?.(f);
+  }
+  function leave() {
+    hover = null;
+    onhover?.(null);
+  }
+  const fmt = new Intl.NumberFormat('fr-FR', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
 </script>
 
-<svg viewBox="0 0 600 80" preserveAspectRatio="none" role="img" aria-label={label}>
-  <path
-    d={p.d}
-    fill="var(--bleu-clair)"
-    stroke="var(--bleu-profond)"
-    stroke-width="2"
-    vector-effect="non-scaling-stroke"
-  />
-</svg>
+<div
+  class="wrap"
+  role="img"
+  aria-label={label}
+  onpointermove={move}
+  onpointerleave={leave}
+  onpointercancel={leave}
+>
+  <svg viewBox="0 0 600 80" preserveAspectRatio="none" aria-hidden="true">
+    <path
+      d={p.d}
+      fill="var(--bleu-clair)"
+      stroke="var(--bleu-profond)"
+      stroke-width="2"
+      vector-effect="non-scaling-stroke"
+    />
+  </svg>
+  {#if hover}
+    <div class="cursor" style="left: {hover.f * 100}%"></div>
+    <div class="tip" class:left={hover.f > 0.65} style="left: {hover.f * 100}%">
+      {fmt.format(hover.km)} km · {Math.round(hover.ele)} m
+    </div>
+  {/if}
+</div>
 
 <style>
+  .wrap {
+    position: relative;
+    touch-action: pan-y;
+    cursor: crosshair;
+  }
   svg {
     width: 100%;
     height: 60px;
     display: block;
+  }
+  .cursor {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    margin-left: -1px;
+    background: var(--bleu-profond);
+    pointer-events: none;
+  }
+  .tip {
+    position: absolute;
+    top: 2px;
+    margin-left: 8px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: var(--bleu-profond);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .tip.left {
+    transform: translateX(calc(-100% - 16px));
   }
 </style>
