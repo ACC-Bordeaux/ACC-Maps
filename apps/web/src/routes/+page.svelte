@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import type { HealthResponse } from '@accmaps/shared';
 
   let health = $state<HealthResponse | null>(null);
@@ -23,6 +24,7 @@
   {:else}
     <p>Chargement…</p>
   {/if}
+  <p><a href={resolve('/admin')}>Espace admin →</a></p>
   <footer>Crédit : ACC Bordeaux</footer>
 </main>
 

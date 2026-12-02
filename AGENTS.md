@@ -9,7 +9,7 @@ npm ci
 npm run dev        # API :3000 + front :5173 (proxy /api)
 npm run lint && npm run typecheck && npm test && npm run build   # à passer avant toute PR
 npm run format     # Prettier
-docker compose -f docker-compose.dev.yml up --build   # app complète sur :3000, données dans ./data
+docker compose -f docker-compose.dev.yml up --build   # app complète sur :3000, données dans ./data-dev
 ```
 
 Node 26 (LTS, `.nvmrc`). Vérifier `node -v` : un autre Node par défaut dans le shell fait échouer `better-sqlite3`.
@@ -43,12 +43,26 @@ http/             routes Fastify : lecture de la requête, validation Zod, tradu
 - Tester les cas d'usage avec des doublures en mémoire (`test/parcours-service.test.ts`) ; garder quelques tests d'intégration via `app.inject` (`test/parcours.test.ts`).
 - Nouveau module = même découpage, nouvelle migration `apps/api/migrations/NNNN_*.sql`. Ne jamais modifier une migration déjà appliquée.
 
+## Authentification (Better Auth)
+
+- **Tout `/admin` (front) et `/api/admin/*` (API) exige une session.** Seuls `/api/health`, `/api/auth/*`, `/login` et l'accueil sont publics.
+- Better Auth, e-mail + mot de passe (≥ 12 caractères), session en cookie (7 jours). Tables `user`, `session`, `account`, `verification` créées par `migrations/0003_auth.sql` (schéma généré avec `getMigrations()`, gardé sous notre système de migrations).
+- **Pas d'inscription publique** (`disableSignUp`). Les comptes sont créés à la main : `npm run user:create -w @accmaps/api -- <email> <nom>` (mot de passe via `USER_PASSWORD`, sinon généré et affiché une fois). Dans Docker : `docker exec -e USER_PASSWORD=... <conteneur> node apps/api/dist/cli/create-user.js <email> <nom>`.
+- Côté API (`apps/api/src/auth/`) : `auth.ts` (configuration), `http.ts` (routes `/api/auth/*` et **garde de session**). Le garde est un hook `onRequest` du module `parcours` : 401 sans session, avant même de lire un upload ; 403 si une écriture vient d'une origine inconnue (en plus du `SameSite=Lax`). **Tout nouveau module d'admin doit enregistrer ce garde.** Il est injecté depuis `app.ts`, le domaine et l'application ne connaissent pas l'authentification.
+- Côté front : `lib/auth-client.ts` (client Svelte), `routes/admin/+layout.ts` redirige vers `/login?redirect=…` sans session (le chemin de retour est limité à `/admin…`), `lib/api.ts` renvoie vers la connexion sur un 401 (session expirée).
+- **Configuration** : `BETTER_AUTH_SECRET` (≥ 32 caractères) et `BETTER_AUTH_URL` sont **obligatoires en production** (l'API refuse de démarrer sans). Hors production, des valeurs de repli sont utilisées. `TRUSTED_ORIGINS` (défaut `http://localhost:5173`, le front Vite). Chaque environnement a son propre secret, jamais dans le dépôt.
+- **Super admin** : si `SUPERADMIN_EMAIL` et `SUPERADMIN_PASSWORD` (≥ 12 caractères, toujours ensemble) sont définis, l'API crée au démarrage (`auth/bootstrap.ts`, appelé par `server.ts`) un compte de rôle `superadmin` **s'il n'existe pas**. Idempotent et prudent : un compte existant avec cet e-mail n'est jamais modifié (ni mot de passe, ni rôle), donc changer le mot de passe dans le `.env` n'a aucun effet : supprimer la ligne `user` (et son `account`) pour le recréer. `SUPERADMIN_NAME` est optionnel. Le rôle est la colonne `user.role` (`mappeur` par défaut, migration 0004) ; aucune route ne distingue encore les rôles, ils serviront à la gestion des comptes.
+- **Pas de secrets GitHub pour ça** : GitHub ne permet pas de relire un secret, et le déploiement est pull-based. Chaque développeur copie `.env.example` en `.env`, décommente et remplit les variables `SUPERADMIN_*`, puis redémarre (le compose de dev lit ce `.env`). Sur chaussette, elles vont dans `/srv/accmaps/.env`. Chaque environnement a ses propres identifiants (dev ≠ prod).
+- Tests : `test/helpers.ts` crée une app avec un compte et une session ; `test/auth.test.ts` couvre 401, cookie forgé, origine inconnue, inscription fermée, déconnexion ; `test/bootstrap.test.ts` couvre le super admin et la validation de sa configuration.
+- Prévu plus tard : connexion Slack (secrets `SLACK_CLIENT_ID` / `SLACK_CLIENT_SECRET` dans le `.env` de l'hôte).
+
 ## Parcours et fichiers GPX
 
 - Le GPX est stocké **tel quel sur disque** dans `GPX_DIR` (`/data/gpx` en Docker, même volume que la base), sous un nom généré `<uuid>.gpx`. Le nom d'origine n'entre jamais dans un chemin (il reste en base, pour l'affichage).
 - La base ne contient pas le fichier : métadonnées saisies, valeurs calculées, tracé simplifié (≤ 400 points), miniature (≤ 60 points), profil altimétrique (200 points). La liste et l'aperçu ne relisent donc jamais le GPX.
 - Doublons : refus par SHA-256 du fichier (409). La détection des quasi-doublons n'est pas faite.
 - Base et fichiers se sauvegardent ensemble : tout `/data`.
+- En local, `npm run dev` écrit dans `apps/api/data/` (non versionné) ; le Docker de dev utilise `data-dev/` (versionné, voir ci-dessous).
 - Changer l'algorithme de calcul (relief, simplification) ne met pas la base à jour : il faudra un script qui relit les GPX.
 - Flux d'ajout : `POST /api/admin/parcours/analyse` (lit le GPX, ne stocke rien) → formulaire → `POST /api/admin/parcours` (multipart : champ `meta` JSON **avant** le champ `file`, puis le fichier).
 
@@ -78,6 +92,18 @@ Charte ACC Bordeaux 2026 (maquettes : https://claude.ai/artifact/PE7K9GXHfRDtQ5M
 - Composants arrondis (boutons et champs 20 px de rayon, cartes 16 px).
 - Le logo officiel n'est pas intégré (texte « ACC BORDEAUX » en attendant).
 
+## Base de dev versionnée (`data-dev/`)
+
+`data-dev/` contient la base SQLite (`accmaps.db`) et les GPX (`gpx/`) de développement. Il est **versionné** pour que toute l'équipe (Arnaud et Maxime) travaille sur les mêmes parcours. Il est monté sur `/data` par `docker-compose.dev.yml` uniquement, jamais par `deploy/docker-compose.yml` (DEV chaussette et PROD ont leurs propres volumes).
+
+- **Données de test seulement** : jamais de données réelles d'adhérents ni de secret.
+- **Compte de dev partagé** : `dev@accmaps.test` / `dev-accmaps-2026` (compte de test, existe uniquement dans cette base). Les sessions sont signées avec le secret de repli du `docker-compose.dev.yml` : ne pas le changer sans prévenir, sinon les sessions de l'autre deviennent invalides (il suffit de se reconnecter). Une connexion écrit une ligne dans `session` : une base commitée peut contenir des sessions de test, c'est sans conséquence.
+- `accmaps.db-wal` et `accmaps.db-shm` sont ignorés par Git. Avant de commiter la base, arrêter l'appli (`docker compose -f docker-compose.dev.yml down`) pour que SQLite fusionne le WAL, ou lancer `sqlite3 data-dev/accmaps.db "PRAGMA wal_checkpoint(TRUNCATE);"`. Sinon des écritures récentes manquent dans le fichier commité.
+- `accmaps.db` est binaire (`.gitattributes`) : **Git ne sait pas fusionner deux versions**. Ne commiter la base que si l'on a vraiment changé les données, et prévenir l'autre avant. En cas de conflit sur `accmaps.db` ou `gpx/`, garder une des deux versions (`git checkout --theirs|--ours data-dev/`) puis ré-ajouter à la main ce qui manque ; ne pas tenter de résoudre dans le fichier.
+- Un GPX ajouté dans l'appli crée une ligne en base **et** un fichier dans `gpx/` : les commiter ensemble.
+- Les migrations s'appliquent au démarrage de l'API : après un `git pull` qui apporte une migration, relancer l'appli met la base de dev à jour (et la modifie, donc à recommiter).
+- Repartir de zéro : arrêter l'appli, `git checkout -- data-dev` (retour à la version commitée), ou supprimer le dossier pour une base vide.
+
 ## Tests, qualité
 
 - Vitest dans `apps/api/test`. Tout nouveau comportement API est testé ; les cas d'erreur aussi (GPX invalide, doublon, fichier trop gros, nettoyage du fichier si la base refuse).
@@ -97,4 +123,4 @@ Charte ACC Bordeaux 2026 (maquettes : https://claude.ai/artifact/PE7K9GXHfRDtQ5M
 
 ## Hors périmètre pour l'instant
 
-Authentification (connexion Slack envisagée), édition et suppression d'un parcours, téléchargement du GPX, planification des sorties, côté adhérent, détection des quasi-doublons, PROD.
+Connexion Slack, gestion des comptes depuis l'interface, édition et suppression d'un parcours, téléchargement du GPX, planification des sorties, côté adhérent, détection des quasi-doublons, PROD.

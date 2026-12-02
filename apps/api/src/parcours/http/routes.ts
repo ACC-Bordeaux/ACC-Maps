@@ -2,6 +2,7 @@ import multipart from '@fastify/multipart';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { CRENEAUX, PRATIQUES } from '@accmaps/shared';
+import type { SessionGuard } from '../../auth/http.js';
 import type { ParcoursService } from '../application/parcours-service.js';
 import { DuplicateParcoursError, GpxError, ParcoursNotFoundError } from '../domain/errors.js';
 
@@ -80,8 +81,13 @@ function parseMeta(raw: string | undefined) {
  * les erreurs métier en codes de réponse.
  * Pas d'authentification pour l'instant : à protéger avec la connexion mappeur avant toute exposition publique.
  */
-export async function parcoursRoutes(app: FastifyInstance, opts: { service: ParcoursService }) {
-  const { service } = opts;
+export async function parcoursRoutes(
+  app: FastifyInstance,
+  opts: { service: ParcoursService; guard: SessionGuard },
+) {
+  const { service, guard } = opts;
+  // Toutes les routes de ce module sont réservées aux mappeurs connectés (avant la lecture du corps)
+  app.addHook('onRequest', guard);
   await app.register(multipart, { limits: { fileSize: MAX_GPX_BYTES, files: 1, fields: 5 } });
 
   app.setErrorHandler((err: Error & { statusCode?: number }, _req, reply) => {

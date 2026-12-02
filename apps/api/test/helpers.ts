@@ -1,0 +1,61 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { InjectOptions } from 'fastify';
+import { buildApp } from '../src/app.js';
+import { createAuth } from '../src/auth/auth.js';
+import { loadConfig } from '../src/config.js';
+import { migrate, openDb } from '../src/db.js';
+
+export const TEST_USER = {
+  email: 'mappeur@acc.test',
+  name: 'Mappeur Test',
+  password: 'motdepasse-solide-1',
+};
+export const ORIGIN = 'http://localhost:3000';
+
+/** App complète (SQLite en mémoire, GPX dans un dossier temporaire) et sa fonction de nettoyage. */
+export async function createTestApp() {
+  const dir = mkdtempSync(join(tmpdir(), 'accmaps-gpx-'));
+  const config = loadConfig({ NODE_ENV: 'test', DATABASE_PATH: ':memory:', GPX_DIR: dir });
+  const db = openDb(':memory:');
+  migrate(db);
+  const app = await buildApp(config, db);
+
+  // Un compte mappeur (l'inscription publique est désactivée : on passe par l'instance « admin »)
+  await createAuth(config, db, { allowSignUp: true }).api.signUpEmail({ body: TEST_USER });
+
+  const close = async () => {
+    await app.close();
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  };
+  return { app, dir, close };
+}
+
+type App = Awaited<ReturnType<typeof createTestApp>>['app'];
+
+/** Se connecte et renvoie les en-têtes (cookie de session + origine) à joindre aux requêtes. */
+export async function login(app: App, creds = TEST_USER) {
+  const res = await app.inject({
+    method: 'POST',
+    url: '/api/auth/sign-in/email',
+    headers: { origin: ORIGIN, 'content-type': 'application/json' },
+    payload: { email: creds.email, password: creds.password },
+  });
+  if (res.statusCode !== 200) throw new Error(`connexion échouée : ${res.statusCode} ${res.body}`);
+  const cookie = [res.headers['set-cookie']]
+    .flat()
+    .filter((c): c is string => !!c)
+    .map((c) => c.split(';')[0])
+    .join('; ');
+  return { cookie, origin: ORIGIN };
+}
+
+/** `inject` qui joint automatiquement la session. */
+export function authed(app: App, headers: Record<string, string>) {
+  return (opts: string | InjectOptions) => {
+    const o = typeof opts === 'string' ? { url: opts } : opts;
+    return app.inject({ ...o, headers: { ...headers, ...(o.headers as Record<string, string>) } });
+  };
+}
