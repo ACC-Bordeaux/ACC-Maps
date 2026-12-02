@@ -78,7 +78,7 @@ Publier une version : `git tag v0.1.0 && git push origin v0.1.0`.
 
 ## Déploiement DEV (chaussette)
 
-Flux : push sur `main` → GitHub Actions construit et pousse `ghcr.io/acc-bordeaux/acc-maps:dev` → Watchtower sur chaussette détecte la nouvelle image (≤ 5 min) et redémarre le conteneur.
+Flux : push sur `main` → GitHub Actions construit et pousse `ghcr.io/acc-bordeaux/acc-maps:dev` → Watchtower sur chaussette détecte la nouvelle image (≤ 1 min) et redémarre le conteneur.
 
 Mise en place initiale :
 
