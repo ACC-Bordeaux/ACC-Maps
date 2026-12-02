@@ -11,7 +11,7 @@ deploy/          docker-compose de prod (chaussette)
 
 ## Développement
 
-Prérequis : Node 22 (`nvm use`).
+Prérequis : Node 26 (LTS) (`nvm use`).
 
 ```sh
 npm ci
