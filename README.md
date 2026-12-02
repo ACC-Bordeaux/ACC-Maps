@@ -1,0 +1,43 @@
+# ACC Maps
+
+Monorepo Node.js / TypeScript : API Fastify + SQLite, front SvelteKit (SPA statique).
+
+```
+apps/api         API Fastify (better-sqlite3, migrations SQL, config validée par Zod)
+apps/web         SPA SvelteKit (adapter-static, fallback index.html)
+packages/shared  Types partagés API/front
+deploy/          docker-compose de prod (chaussette)
+```
+
+## Développement
+
+Prérequis : Node 22 (`nvm use`).
+
+```sh
+npm ci
+cp .env.example .env   # optionnel
+npm run dev            # API :3000, front :5173 (proxy /api)
+npm run lint && npm run typecheck && npm test && npm run build
+```
+
+En production, l'API sert aussi le build du front (`WEB_DIST`) : un seul conteneur, pas de CORS.
+
+## Secrets
+
+- **Repo** : aucun secret. Seul `.env.example` est versionné. Activer sur GitHub : secret scanning + push protection, Dependabot.
+- **CI/CD** : le push de l'image vers GHCR utilise le `GITHUB_TOKEN` automatique. Aucun secret de déploiement (déploiement pull-based).
+- **Runtime** : `/srv/accmaps/.env` sur chaussette (`chmod 600`), jamais dans l'image ni dans GitHub. L'API valide l'environnement au démarrage et n'affiche jamais les valeurs.
+
+## Déploiement (chaussette)
+
+Flux : push sur `main` → GitHub Actions construit et pousse `ghcr.io/acc-bordeaux/acc-maps:latest` → Watchtower sur chaussette détecte la nouvelle image (≤ 5 min) et redémarre le conteneur.
+
+Mise en place initiale :
+
+1. GitHub : rendre le package GHCR **public** (image sans secret), sinon `docker login ghcr.io` sur chaussette avec un PAT `read:packages`.
+2. Sur chaussette : `mkdir -p /srv/accmaps`, y copier `deploy/docker-compose.yml`, créer `.env` depuis `deploy/.env.example` (`chmod 600`), puis `docker compose up -d`.
+3. DNS OVH : CNAME `accmaps.sassounet.ovh` → `sassounet.ovh.`
+4. Nginx Proxy Manager : proxy host `accmaps.sassounet.ovh` → `http://chaussette.sassounet.ovh:3010` (le port 3000 est pris par Gitea), certificat Let's Encrypt, Force SSL.
+5. Vérifier : `curl https://accmaps.sassounet.ovh/api/health`
+
+Les données SQLite vivent dans le volume Docker `accmaps-data` (`/data/accmaps.db`) : elles survivent aux redéploiements.

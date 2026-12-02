@@ -1,0 +1,31 @@
+{
+  "name": "accmaps",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run build -w @accmaps/shared && concurrently -n api,web -c blue,magenta \"npm run dev -w @accmaps/api\" \"npm run dev -w @accmaps/web\"",
+    "build": "npm run build -w @accmaps/shared && npm run build -w @accmaps/api && npm run build -w @accmaps/web",
+    "typecheck": "npm run build -w @accmaps/shared && npm run typecheck -w @accmaps/api && npm run typecheck -w @accmaps/web",
+    "test": "npm run build -w @accmaps/shared && npm run test -w @accmaps/api",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.16.0",
+    "eslint-plugin-svelte": "^3.24.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.1",
+    "prettier-plugin-svelte": "^4.2.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}
