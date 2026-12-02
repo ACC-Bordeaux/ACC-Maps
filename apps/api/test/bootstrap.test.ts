@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
-import { ensureSuperAdmin } from '../src/auth/bootstrap.js';
+import { ensureDevUser, ensureSuperAdmin } from '../src/auth/bootstrap.js';
 import { loadConfig } from '../src/config.js';
 import { migrate, openDb } from '../src/db.js';
 import { authed, login } from './helpers.js';
@@ -121,6 +121,81 @@ describe('super admin au démarrage', () => {
           BETTER_AUTH_URL: 'https://x.test',
         }),
       ).toThrow('BETTER_AUTH_SECRET');
+    });
+  });
+});
+
+describe('compte de développement local', () => {
+  const DEV = { DEV_USER_EMAIL: 'dev@accmaps.test', DEV_USER_PASSWORD: 'dev-accmaps-2026' };
+  const open = () => {
+    const db = openDb(':memory:');
+    migrate(db);
+    return db;
+  };
+
+  it('est créé avec le rôle mappeur, sans doublon au second démarrage', async () => {
+    const config = loadConfig({ NODE_ENV: 'test', ...DEV });
+    const db = open();
+    expect(await ensureDevUser(config, db)).toBe('created');
+    expect(await ensureDevUser(config, db)).toBe('exists');
+    expect(db.prepare('select email, role from "user"').all()).toEqual([
+      { email: 'dev@accmaps.test', role: 'mappeur' },
+    ]);
+    db.close();
+  });
+
+  it('peut se connecter', async () => {
+    const config = loadConfig({ NODE_ENV: 'test', ...DEV });
+    const db = open();
+    await ensureDevUser(config, db);
+    const app = await buildApp(config, db);
+    const headers = await login(app, {
+      email: 'dev@accmaps.test',
+      name: 'Dev',
+      password: DEV.DEV_USER_PASSWORD,
+    });
+    expect((await authed(app, headers)('/api/admin/parcours')).statusCode).toBe(200);
+    await app.close();
+    db.close();
+  });
+
+  it('ne fait rien sans variables', async () => {
+    const db = open();
+    expect(await ensureDevUser(loadConfig({ NODE_ENV: 'test' }), db)).toBe('disabled');
+    db.close();
+  });
+
+  describe('garde-fou : jamais sur un environnement déployé', () => {
+    it('accepté en local (URL par défaut, localhost, 127.0.0.1)', () => {
+      expect(() => loadConfig({ ...DEV })).not.toThrow();
+      expect(() => loadConfig({ ...DEV, BETTER_AUTH_URL: 'http://localhost:3000' })).not.toThrow();
+      expect(() => loadConfig({ ...DEV, BETTER_AUTH_URL: 'http://127.0.0.1:3000' })).not.toThrow();
+    });
+    it.each([
+      ['DEV chaussette', 'https://accmaps.sassounet.ovh'],
+      ['une IP du réseau', 'http://192.168.1.20:3010'],
+      ['un nom qui commence par localhost', 'https://localhost.evil.example'],
+    ])('refusé sur %s', (_n, url) => {
+      expect(() =>
+        loadConfig({
+          NODE_ENV: 'production',
+          BETTER_AUTH_SECRET: 'x'.repeat(40),
+          BETTER_AUTH_URL: url,
+          ...DEV,
+        }),
+      ).toThrow('DEV_USER_EMAIL (réservé au développement local');
+    });
+    it('refusé en production, sans afficher le mot de passe', () => {
+      const attempt = () =>
+        loadConfig({ NODE_ENV: 'production', BETTER_AUTH_URL: 'https://x.test', ...DEV });
+      expect(attempt).toThrow('DEV_USER_EMAIL');
+      expect(attempt).not.toThrow(/dev-accmaps-2026/);
+    });
+    it('e-mail sans mot de passe, et inversement : refusé', () => {
+      expect(() => loadConfig({ DEV_USER_EMAIL: 'dev@accmaps.test' })).toThrow('DEV_USER_PASSWORD');
+      expect(() => loadConfig({ DEV_USER_PASSWORD: DEV.DEV_USER_PASSWORD })).toThrow(
+        'DEV_USER_EMAIL',
+      );
     });
   });
 });
