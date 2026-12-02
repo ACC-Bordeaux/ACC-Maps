@@ -1,0 +1,12 @@
+# Lancement local dans Docker : `docker compose -f docker-compose.dev.yml up --build`
+# Les données (base SQLite + fichiers GPX) sont dans ./data, lisibles depuis le Mac :
+#   sqlite3 -readonly data/accmaps.db
+services:
+  accmaps:
+    build: .
+    image: accmaps:local
+    container_name: accmaps-local
+    ports:
+      - '3000:3000'
+    volumes:
+      - ./data:/data
