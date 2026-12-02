@@ -4,7 +4,12 @@ import { z } from 'zod';
 import { DISCIPLINES, SLOTS } from '@accmaps/shared';
 import type { SessionGuard } from '../../auth/http.js';
 import type { RouteService } from '../application/route-service.js';
-import { DuplicateRouteError, GpxError, RouteNotFoundError } from '../domain/errors.js';
+import {
+  DuplicateRouteError,
+  GpxError,
+  GpxFileMissingError,
+  RouteNotFoundError,
+} from '../domain/errors.js';
 
 export const MAX_GPX_BYTES = 10 * 1024 * 1024;
 
@@ -62,6 +67,47 @@ async function readUpload(req: FastifyRequest): Promise<Upload> {
   return { file: { content, fileName }, fields };
 }
 
+/** Parses the `:id` path parameter; anything that is not a positive integer is simply "not found". */
+function parseId(req: FastifyRequest): number {
+  const id = z.coerce
+    .number()
+    .int()
+    .positive()
+    .safeParse((req.params as { id: string }).id);
+  if (!id.success) throw new RouteNotFoundError();
+  return id.data;
+}
+
+/** Replaces path separators, quotes and control characters (no regex on control characters: lint-clean). */
+function sanitiseFileName(name: string): string {
+  return [...name]
+    .map((c) => {
+      const code = c.charCodeAt(0);
+      return code < 32 || code === 127 || c === '/' || c === '\\' || c === '"' ? '_' : c;
+    })
+    .join('')
+    .trim();
+}
+
+/**
+ * Content-Disposition for the download. The stored name comes from the uploader, so it is sanitised:
+ * an ASCII fallback for old clients plus an RFC 5987 UTF-8 name (accents survive).
+ */
+export function contentDisposition(fileName: string): string {
+  const base = sanitiseFileName(fileName) || 'route.gpx';
+  // NFC: macOS file names are decomposed (a + combining accent), which would download as "a%CC%80"
+  const named = (/\.gpx$/i.test(base) ? base : `${base}.gpx`).normalize('NFC');
+  const ascii = named
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9._ -]/g, '_');
+  const utf8 = encodeURIComponent(named).replace(
+    /['()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16)}`,
+  );
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${utf8}`;
+}
+
 function parseMeta(raw: string | undefined) {
   let json: unknown;
   try {
@@ -70,6 +116,15 @@ function parseMeta(raw: string | undefined) {
     throw new HttpError(400, 'Champ meta (JSON) manquant ou illisible.');
   }
   const meta = metaSchema.safeParse(json);
+  if (!meta.success) {
+    throw new HttpError(400, meta.error.issues[0]?.message ?? 'Informations invalides.');
+  }
+  return meta.data;
+}
+
+/** Validates an already-parsed JSON body (PATCH). */
+function parseMetaBody(body: unknown) {
+  const meta = metaSchema.safeParse(body);
   if (!meta.success) {
     throw new HttpError(400, meta.error.issues[0]?.message ?? 'Informations invalides.');
   }
@@ -105,6 +160,9 @@ export async function routeEndpoints(
     if (err instanceof RouteNotFoundError) {
       return reply.code(404).send({ error: err.message });
     }
+    if (err instanceof GpxFileMissingError) {
+      return reply.code(404).send({ error: err.message, code: 'gpx_missing' });
+    }
     if (err.statusCode && err.statusCode < 500) {
       return reply.code(err.statusCode).send({ error: err.message });
     }
@@ -119,14 +177,27 @@ export async function routeEndpoints(
 
   app.get('/api/admin/routes', async () => ({ routes: service.list() }));
 
-  app.get('/api/admin/routes/:id', async (req) => {
-    const id = z.coerce
-      .number()
-      .int()
-      .positive()
-      .safeParse((req.params as { id: string }).id);
-    if (!id.success) throw new RouteNotFoundError();
-    return service.get(id.data);
+  app.get('/api/admin/routes/:id', async (req) => service.get(parseId(req)));
+
+  /** Edits the information entered by the mapper (JSON body). The track cannot be changed. */
+  app.patch('/api/admin/routes/:id', async (req) =>
+    service.update(parseId(req), parseMetaBody(req.body)),
+  );
+
+  app.delete('/api/admin/routes/:id', async (req, reply) => {
+    await service.delete(parseId(req));
+    return reply.code(204).send();
+  });
+
+  /** Downloads the original GPX file. */
+  app.get('/api/admin/routes/:id/gpx', async (req, reply) => {
+    const { content, fileName } = await service.getGpx(parseId(req));
+    return reply
+      .header('content-type', 'application/gpx+xml')
+      .header('content-disposition', contentDisposition(fileName))
+      .header('cache-control', 'private, no-store')
+      .header('x-content-type-options', 'nosniff')
+      .send(content);
   });
 
   /** Creates a route: `meta` field (JSON) + `file`. */

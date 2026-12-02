@@ -4,6 +4,7 @@ import type {
   ProfilePoint,
   Relief,
   Route,
+  RouteMeta,
   RouteSummary,
   Slot,
 } from '@accmaps/shared';
@@ -115,5 +116,28 @@ export class SqliteRouteRepository implements RouteRepository {
         JSON.stringify(a.profile),
       );
     return this.get(Number(info.lastInsertRowid))!;
+  }
+
+  update(id: number, meta: RouteMeta): Route | undefined {
+    const info = this.db
+      .prepare(
+        "UPDATE routes SET name = ?, discipline = ?, slots = ?, updated_at = datetime('now') WHERE id = ?",
+      )
+      .run(meta.name, meta.discipline, JSON.stringify(meta.slots), id);
+    return info.changes > 0 ? this.get(id) : undefined;
+  }
+
+  remove(id: number): string | undefined {
+    const row = this.db.prepare('SELECT file_key FROM routes WHERE id = ?').get(id) as
+      { file_key: string } | undefined;
+    if (!row) return undefined;
+    this.db.prepare('DELETE FROM routes WHERE id = ?').run(id);
+    return row.file_key;
+  }
+
+  getFile(id: number) {
+    const row = this.db.prepare('SELECT file_key, file_name FROM routes WHERE id = ?').get(id) as
+      { file_key: string; file_name: string } | undefined;
+    return row && { fileKey: row.file_key, fileName: row.file_name };
   }
 }

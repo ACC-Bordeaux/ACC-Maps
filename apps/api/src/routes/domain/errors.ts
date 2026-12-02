@@ -15,3 +15,10 @@ export class RouteNotFoundError extends Error {
     super('Parcours introuvable.');
   }
 }
+
+/** The route exists in the database but its GPX file is missing from the disk. */
+export class GpxFileMissingError extends Error {
+  constructor() {
+    super('Fichier GPX introuvable.');
+  }
+}

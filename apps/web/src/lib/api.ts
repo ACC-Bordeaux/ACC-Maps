@@ -42,6 +42,22 @@ export function analyseGpx(file: File): Promise<GpxAnalysis> {
   return request('/api/admin/routes/analyse', { method: 'POST', body: form });
 }
 
+export const getRoute = (id: number) => request<Route>(`/api/admin/routes/${id}`);
+
+/** Edits name, discipline and slots; the track cannot be changed. */
+export const updateRoute = (id: number, meta: RouteMeta) =>
+  request<Route>(`/api/admin/routes/${id}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(meta),
+  });
+
+export const deleteRoute = (id: number) =>
+  request<null>(`/api/admin/routes/${id}`, { method: 'DELETE' });
+
+/** URL that downloads the original GPX file (the session cookie authenticates the navigation). */
+export const gpxDownloadUrl = (id: number) => `/api/admin/routes/${id}/gpx`;
+
 export function createRoute(file: File, meta: RouteMeta): Promise<Route> {
   const form = new FormData();
   form.append('meta', JSON.stringify(meta)); // before the file: read first on the API side

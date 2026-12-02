@@ -2,19 +2,10 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import type { Discipline, GpxAnalysis, Slot } from '@accmaps/shared';
-  import {
-    DISCIPLINES,
-    DISCIPLINE_LABELS,
-    DIRECTION_LABELS,
-    SLOTS,
-    SLOT_LABELS,
-    RELIEF_LABELS,
-  } from '@accmaps/shared';
   import { analyseGpx, ApiRequestError, createRoute } from '../../../../lib/api.js';
-  import { formatKm, formatMeters } from '../../../../lib/format.js';
-  import ElevationProfile from '../../../../lib/ElevationProfile.svelte';
-  import { trackPosition } from '../../../../lib/geo.js';
-  import TrackMap from '../../../../lib/TrackMap.svelte';
+  import RouteMetaForm from '../../../../lib/RouteMetaForm.svelte';
+  import RoutePreview from '../../../../lib/RoutePreview.svelte';
+  import RouteStats from '../../../../lib/RouteStats.svelte';
 
   const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -28,11 +19,6 @@
   let discipline = $state<Discipline>('road');
   let slots = $state<Slot[]>([]);
   let suggested = $state<Slot[]>([]);
-
-  let hoverFraction = $state<number | null>(null);
-  const cursor = $derived(
-    analysis && hoverFraction !== null ? trackPosition(analysis.track, hoverFraction) : null,
-  );
 
   let saving = $state(false);
   let saveError = $state<string | null>(null);
@@ -93,7 +79,7 @@
 <svelte:head><title>Ajouter un parcours · Espace admin ACC</title></svelte:head>
 
 <a class="back" href={resolve('/admin/routes')}>← Bibliothèque des parcours</a>
-<h1>Ajouter un parcours</h1>
+<h1 class="page-title">Ajouter un parcours</h1>
 
 <div class="layout">
   <form onsubmit={save} novalidate>
@@ -158,24 +144,12 @@
       {#if fileError}<p class="error" role="alert">{fileError}</p>{/if}
 
       {#if analysis}
-        <dl class="stats">
-          <div>
-            <dt>Distance</dt>
-            <dd>{formatKm(analysis.distanceM)}</dd>
-          </div>
-          <div>
-            <dt>Dénivelé +</dt>
-            <dd>{formatMeters(analysis.elevationGainM)}</dd>
-          </div>
-          <div>
-            <dt>Relief</dt>
-            <dd>{analysis.relief ? RELIEF_LABELS[analysis.relief] : '—'}</dd>
-          </div>
-          <div>
-            <dt>Sens de l'aller</dt>
-            <dd>{DIRECTION_LABELS[analysis.outboundDirection]}</dd>
-          </div>
-        </dl>
+        <RouteStats
+          distanceM={analysis.distanceM}
+          elevationGainM={analysis.elevationGainM}
+          relief={analysis.relief}
+          outboundDirection={analysis.outboundDirection}
+        />
         <p class="muted">
           Calculé à partir du fichier GPX, rien à saisir.
           {#if analysis.elevationGainM === null}Ce fichier ne contient pas d'altitude : dénivelé et
@@ -186,51 +160,15 @@
 
     <section class="card" class:disabled={!analysis}>
       <h2>2 · Infos pour les adhérents</h2>
-      <fieldset disabled={!analysis}>
-        <div class="field">
-          <label for="name">Nom du parcours</label>
-          <input
-            id="name"
-            bind:value={name}
-            maxlength="120"
-            aria-invalid={nameMissing}
-            aria-describedby={nameMissing ? 'name-err' : undefined}
-            class:dashed={nameMissing}
-          />
-          {#if nameMissing}<span id="name-err" class="error">Le nom est obligatoire.</span>{/if}
-        </div>
-
-        <fieldset class="choices">
-          <legend>Pratique</legend>
-          <div class="row">
-            {#each DISCIPLINES as d (d)}
-              <label class="chip" class:on={discipline === d}>
-                <input type="radio" name="discipline" value={d} bind:group={discipline} />
-                {DISCIPLINE_LABELS[d]}
-              </label>
-            {/each}
-          </div>
-        </fieldset>
-
-        <fieldset class="choices">
-          <legend>
-            Convient pour <span class="muted">(suggéré d'après la distance, modifiable)</span>
-          </legend>
-          <div class="row">
-            {#each SLOTS as c (c)}
-              <label class="chip" class:on={slots.includes(c)}>
-                <input type="checkbox" value={c} bind:group={slots} />
-                {SLOT_LABELS[c]}{#if suggested.includes(c)}<span class="sr-only">
-                    (suggéré)
-                  </span>{/if}
-              </label>
-            {/each}
-          </div>
-          {#if analysis && slots.length === 0}
-            <span class="muted">Aucun créneau : le parcours sera « hors catégorie ».</span>
-          {/if}
-        </fieldset>
-      </fieldset>
+      <RouteMetaForm
+        bind:name
+        bind:discipline
+        bind:slots
+        {suggested}
+        hint="(suggéré d'après la distance, modifiable)"
+        {nameMissing}
+        disabled={!analysis}
+      />
     </section>
 
     {#if saveError}
@@ -247,49 +185,15 @@
     </div>
   </form>
 
-  <aside aria-label="Aperçu">
-    <div class="card preview">
-      <div class="map">
-        {#if analysis}
-          <TrackMap track={analysis.track} label="Aperçu du tracé sur la carte" {cursor} />
-        {:else}
-          <p class="muted placeholder">L'aperçu du tracé apparaît dès que le fichier est lu.</p>
-        {/if}
-      </div>
-      <div class="profile">
-        {#if analysis && analysis.profile.length}
-          <strong class="small">
-            Profil · {analysis.elevationMinM} → {analysis.elevationMaxM} m
-          </strong>
-          <ElevationProfile
-            profile={analysis.profile}
-            label="Profil altimétrique du parcours"
-            onhover={(f) => (hoverFraction = f)}
-          />
-        {:else if analysis}
-          <span class="muted">Pas de profil : le fichier n'a pas d'altitude.</span>
-        {/if}
-      </div>
-    </div>
-  </aside>
+  <RoutePreview
+    track={analysis?.track ?? null}
+    profile={analysis?.profile ?? []}
+    elevationMinM={analysis?.elevationMinM ?? null}
+    elevationMaxM={analysis?.elevationMaxM ?? null}
+  />
 </div>
 
 <style>
-  .back {
-    font-size: 13px;
-    font-weight: 700;
-    color: inherit;
-  }
-  h1 {
-    margin: 6px 0 20px;
-    font-size: 32px;
-    text-transform: uppercase;
-    line-height: 1.1;
-  }
-  h2 {
-    margin: 0;
-    font-size: 17px;
-  }
   .layout {
     display: flex;
     flex-wrap: wrap;
@@ -302,20 +206,6 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
-  }
-  aside {
-    flex: 1 1 340px;
-    max-width: 440px;
-    position: sticky;
-    top: 16px;
-  }
-  .card {
-    background: #fff;
-    border-radius: 16px;
-    padding: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
   }
   .card.disabled {
     opacity: 0.55;
@@ -342,171 +232,11 @@
     gap: 2px;
     overflow-wrap: anywhere;
   }
-  .muted {
-    font-size: 12px;
-  }
-  .small {
-    font-size: 13px;
-  }
-  .btn {
-    height: 44px;
-    padding: 0 18px;
-    border-radius: 20px;
-    border: 1px solid var(--bleu-profond);
-    background: var(--bleu-profond);
-    color: #fff;
-    font: inherit;
-    font-weight: 700;
-    font-size: 14px;
-    display: inline-flex;
-    align-items: center;
-    text-decoration: none;
-    cursor: pointer;
-    box-sizing: border-box;
-  }
-  .btn.ghost {
-    background: #fff;
-    color: var(--bleu-profond);
-    border-color: var(--bleu-clair);
-  }
-  .btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-  .btn:has(:focus-visible) {
-    outline: 3px solid var(--bleu-clair);
-    outline-offset: 2px;
-  }
-  .stats {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    gap: 10px;
-    margin: 0;
-  }
-  .stats div {
-    padding: 10px 12px;
-    border-radius: 10px;
-    background: var(--voile);
-  }
-  dt {
-    font-size: 12px;
-  }
-  dd {
-    margin: 2px 0 0;
-    font-weight: 700;
-    font-size: 18px;
-  }
-  fieldset {
-    border: 0;
-    padding: 0;
-    margin: 0;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-  fieldset.choices {
-    gap: 8px;
-  }
-  legend {
-    font-size: 13px;
-    font-weight: 700;
-    margin-bottom: 8px;
-    padding: 0;
-  }
-  legend .muted {
-    font-weight: 400;
-  }
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .field label {
-    font-size: 13px;
-    font-weight: 700;
-  }
-  input#name {
-    height: 44px;
-    box-sizing: border-box;
-    border-radius: 20px;
-    border: 1px solid var(--bleu-clair);
-    padding: 0 12px;
-    font: inherit;
-    font-size: 15px;
-    color: inherit;
-  }
-  input#name.dashed {
-    border: 1.5px dashed var(--bleu-profond);
-  }
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .chip {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    box-sizing: border-box;
-    padding: 0 14px;
-    border-radius: 20px;
-    border: 1px solid var(--bleu-clair);
-    font-size: 14px;
-    cursor: pointer;
-  }
-  .chip.on {
-    border: 2px solid var(--bleu-profond);
-    padding: 0 13px;
-    font-weight: 700;
-  }
-  .chip:has(:focus-visible) {
-    outline: 3px solid var(--bleu-clair);
-    outline-offset: 2px;
-  }
-  .error {
-    margin: 0;
-    font-size: 13px;
-    font-weight: 700;
-  }
-  .error.box {
-    padding: 12px 16px;
-    border-radius: 16px;
-    background: #fff;
-    border: 2px dashed var(--bleu-profond);
-  }
   .actions {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 8px;
     padding: 6px 0;
-  }
-  .preview {
-    padding: 0;
-    gap: 0;
-    overflow: hidden;
-  }
-  .map {
-    height: 260px;
-    background: var(--bleu-clair);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    box-sizing: border-box;
-  }
-  .placeholder {
-    max-width: 220px;
-    text-align: center;
-    font-size: 13px;
-  }
-  .profile {
-    padding: 14px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-height: 60px;
   }
 </style>

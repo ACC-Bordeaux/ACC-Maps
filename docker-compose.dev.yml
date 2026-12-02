@@ -2,7 +2,8 @@
 # Two SQLite databases:
 #   ./data-dev   app database (routes) + GPX, versioned: the shared dev database (no account in it)
 #   ./data-local authentication database (accounts, sessions), not versioned: local to each machine
-# Readable from the host: sqlite3 -readonly data-dev/accmaps.db
+# Do NOT open data-dev/accmaps.db from the host while the container runs (WAL is not shared across the Docker VM):
+# stop the container first, then use sqlite3.
 # See "Deux bases de données" in AGENTS.md before committing data-dev/.
 services:
   accmaps:

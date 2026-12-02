@@ -20,10 +20,18 @@ export interface RouteRepository {
   list(): RouteSummary[];
   get(id: number): Route | undefined;
   create(data: NewRoute): Route;
+  /** Updates the mapper-editable information only (never the track). */
+  update(id: number, meta: RouteMeta): Route | undefined;
+  /** Deletes the route and returns the storage key of its GPX file (undefined if it does not exist). */
+  remove(id: number): string | undefined;
+  /** Storage key and original name of the route's GPX file. */
+  getFile(id: number): { fileKey: string; fileName: string } | undefined;
 }
 
 export interface GpxStorage {
   /** Stores the file as is and returns its storage key (generated, never derived from user input). */
   save(content: Buffer): Promise<string>;
+  /** Throws GpxFileMissingError when the file is not on the disk. */
+  read(key: string): Promise<Buffer>;
   remove(key: string): Promise<void>;
 }

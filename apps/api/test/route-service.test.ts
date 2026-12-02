@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { Route } from '@accmaps/shared';
 import type { GpxStorage, NewRoute, RouteRepository } from '../src/routes/application/ports.js';
 import { createRouteService } from '../src/routes/application/route-service.js';
-import { DuplicateRouteError, GpxError, RouteNotFoundError } from '../src/routes/domain/errors.js';
+import {
+  DuplicateRouteError,
+  GpxError,
+  GpxFileMissingError,
+  RouteNotFoundError,
+} from '../src/routes/domain/errors.js';
 
 /** Use cases tested without HTTP, SQLite or disk: in-memory fakes only. */
 function setup(opts: { failCreate?: boolean } = {}) {
@@ -22,6 +27,20 @@ function setup(opts: { failCreate?: boolean } = {}) {
       rows.push(row);
       return row as unknown as Route;
     },
+    update(id, meta) {
+      const row = rows.find((r) => r.id === id);
+      if (!row) return undefined;
+      row.meta = meta;
+      return { ...row, ...meta } as unknown as Route;
+    },
+    remove(id) {
+      const i = rows.findIndex((r) => r.id === id);
+      return i < 0 ? undefined : rows.splice(i, 1)[0]!.fileKey;
+    },
+    getFile(id) {
+      const row = rows.find((r) => r.id === id);
+      return row && { fileKey: row.fileKey, fileName: row.fileName };
+    },
   };
   let n = 0;
   const storage: GpxStorage = {
@@ -29,6 +48,11 @@ function setup(opts: { failCreate?: boolean } = {}) {
       const key = `k${++n}.gpx`;
       files.set(key, content);
       return key;
+    },
+    async read(key) {
+      const content = files.get(key);
+      if (!content) throw new GpxFileMissingError();
+      return content;
     },
     async remove(key) {
       files.delete(key);
@@ -86,6 +110,58 @@ describe('RouteService', () => {
       service.create({ content: Buffer.from('<gpx/>'), fileName: 'a.gpx' }, meta),
     ).rejects.toBeInstanceOf(GpxError);
     expect(files.size).toBe(0);
+  });
+
+  it('update changes the information only, never the file or the track', async () => {
+    const { service, rows, files } = setup();
+    await service.create({ content: gpx(), fileName: 'a.gpx' }, meta);
+    const before = { key: rows[0]!.fileKey, track: rows[0]!.analysis.track };
+    service.update(1, { name: 'Renamed', discipline: 'mtb', slots: ['weekend_long'] });
+    expect(rows[0]!.meta).toEqual({ name: 'Renamed', discipline: 'mtb', slots: ['weekend_long'] });
+    expect(rows[0]!.fileKey).toBe(before.key);
+    expect(rows[0]!.analysis.track).toBe(before.track);
+    expect(files.size).toBe(1);
+  });
+
+  it('update throws RouteNotFoundError for an unknown route', () => {
+    expect(() => setup().service.update(42, meta)).toThrow(RouteNotFoundError);
+  });
+
+  it('delete removes the route and its file', async () => {
+    const { service, rows, files } = setup();
+    await service.create({ content: gpx(), fileName: 'a.gpx' }, meta);
+    await service.delete(1);
+    expect(rows).toHaveLength(0);
+    expect(files.size).toBe(0);
+  });
+
+  it('delete still succeeds when the file cannot be removed', async () => {
+    const t = setup();
+    await t.service.create({ content: gpx(), fileName: 'a.gpx' }, meta);
+    t.files.clear();
+    await expect(t.service.delete(1)).resolves.toBeUndefined();
+    expect(t.rows).toHaveLength(0);
+  });
+
+  it('delete throws RouteNotFoundError for an unknown route', async () => {
+    await expect(setup().service.delete(42)).rejects.toBeInstanceOf(RouteNotFoundError);
+  });
+
+  it('getGpx returns the original bytes and name', async () => {
+    const { service } = setup();
+    const content = gpx();
+    await service.create({ content, fileName: 'my ride.gpx' }, meta);
+    const out = await service.getGpx(1);
+    expect(out.fileName).toBe('my ride.gpx');
+    expect(out.content.equals(content)).toBe(true);
+  });
+
+  it('getGpx throws when the route or its file is missing', async () => {
+    const { service, files } = setup();
+    await expect(service.getGpx(42)).rejects.toBeInstanceOf(RouteNotFoundError);
+    await service.create({ content: gpx(), fileName: 'a.gpx' }, meta);
+    files.clear();
+    await expect(service.getGpx(1)).rejects.toBeInstanceOf(GpxFileMissingError);
   });
 
   it('get throws RouteNotFoundError', () => {
