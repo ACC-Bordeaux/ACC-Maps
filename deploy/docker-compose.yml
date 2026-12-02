@@ -1,0 +1,32 @@
+# À copier sur chaussette dans /srv/accmaps/ avec un fichier .env (chmod 600) à côté.
+services:
+  accmaps:
+    image: ghcr.io/acc-bordeaux/acc-maps:latest
+    container_name: accmaps
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_PATH: /data/accmaps.db
+    volumes:
+      - accmaps-data:/data
+    # Atteint par Nginx Proxy Manager : Docker ne sait pas lier un nom d'hôte : 0.0.0.0, réseau local uniquement
+    ports:
+      - '${BIND_ADDR:-127.0.0.1}:${HOST_PORT:-3000}:3000'
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
+
+  # Option A : pull-based. Surveille GHCR et redémarre le conteneur quand une nouvelle image `latest` sort.
+  # Aucun accès SSH ni secret de déploiement côté GitHub.
+  watchtower:
+    image: ghcr.io/nicholas-fedor/watchtower:latest
+    container_name: accmaps-watchtower
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      WATCHTOWER_LABEL_ENABLE: 'true'
+      WATCHTOWER_POLL_INTERVAL: '300'
+      WATCHTOWER_CLEANUP: 'true'
+
+volumes:
+  accmaps-data:
