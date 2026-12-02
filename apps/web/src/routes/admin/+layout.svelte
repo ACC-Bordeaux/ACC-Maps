@@ -1,0 +1,118 @@
+<script lang="ts">
+  import { resolve } from '$app/paths';
+  import { page } from '$app/state';
+  let { children } = $props();
+
+  const items = [
+    {
+      href: '/admin/parcours' as const,
+      label: 'Parcours',
+      icon: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',
+    },
+    {
+      href: '/admin/parcours/nouveau' as const,
+      label: 'Ajouter un parcours',
+      icon: 'M12 5v14M5 12h14',
+    },
+  ];
+</script>
+
+<div class="shell">
+  <aside>
+    <div class="brand">
+      <span class="club">ACC BORDEAUX</span>
+      <span class="space">ESPACE ADMIN</span>
+    </div>
+    <nav aria-label="Backoffice">
+      {#each items as it (it.href)}
+        {@const current = page.url.pathname === it.href}
+        <a href={resolve(it.href)} aria-current={current ? 'page' : undefined} class:current>
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d={it.icon} />
+          </svg>
+          {it.label}
+        </a>
+      {/each}
+    </nav>
+  </aside>
+  <main>{@render children()}</main>
+</div>
+
+<style>
+  .shell {
+    display: flex;
+    flex-wrap: wrap;
+    min-height: 100vh;
+  }
+  aside {
+    flex: 1 1 232px;
+    max-width: 260px;
+    background: var(--bleu-profond);
+    color: #fff;
+    padding: 22px 16px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .brand {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 8px;
+  }
+  .club {
+    font-weight: 700;
+    font-size: 20px;
+    letter-spacing: 0.5px;
+  }
+  .space {
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: 1.5px;
+  }
+  nav {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  nav a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 12px;
+    border-radius: 10px;
+    color: #fff;
+    text-decoration: none;
+    font-size: 15px;
+  }
+  nav a.current {
+    background: #fff;
+    color: var(--bleu-profond);
+    font-weight: 700;
+  }
+  main {
+    flex: 999 1 560px;
+    min-width: 0;
+    padding: 28px 32px 40px;
+    box-sizing: border-box;
+  }
+  @media (max-width: 800px) {
+    aside {
+      max-width: none;
+    }
+    main {
+      padding: 20px 16px 32px;
+    }
+  }
+</style>
