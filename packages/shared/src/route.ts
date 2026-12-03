@@ -109,6 +109,11 @@ export interface Route extends RouteSummary, GpxStats {
   updatedAt: string;
 }
 
+/** A route as the detail page needs it: also says whether its GPX file is still on the disk. */
+export interface RouteDetail extends Route {
+  gpxMissing: boolean;
+}
+
 export interface ApiError {
   error: string;
   code?: string;

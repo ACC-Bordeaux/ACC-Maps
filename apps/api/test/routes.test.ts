@@ -333,6 +333,44 @@ describe('route library API', () => {
       expect(res.statusCode).toBe(404);
       expect(res.json().code).toBe('gpx_missing');
     });
+
+    it('a route whose file went missing stays usable, and its file can be put back', async () => {
+      const { api, dir } = await setup();
+      const content = gpxLoop();
+      const { route } = await createOne(api);
+      expect((await api(`/api/admin/routes/${route.id}`)).json().gpxMissing).toBe(false);
+      const key = readdirSync(dir)[0]!;
+      rmSync(join(dir, key));
+
+      // Everything that does not need the file keeps working
+      const detail = (await api(`/api/admin/routes/${route.id}`)).json();
+      expect(detail.gpxMissing).toBe(true);
+      expect(detail.track.length).toBeGreaterThan(0);
+      expect((await api('/api/admin/routes')).json().routes).toHaveLength(1);
+      expect((await api(`/api/admin/routes/${route.id}/gpx`)).json().code).toBe('gpx_missing');
+
+      // Importing it again is refused as a duplicate: it is restored instead
+      const restore = (name: string, body: string) =>
+        multipart({}, { name, content: body }).then((m) =>
+          api({ method: 'PUT', url: `/api/admin/routes/${route.id}/gpx`, ...m }),
+        );
+      const wrong = await restore('other.gpx', gpxLoop({ points: 200 }));
+      expect(wrong.statusCode).toBe(422);
+      expect(wrong.json().code).toBe('gpx_mismatch');
+      expect(readdirSync(dir)).toHaveLength(0);
+
+      expect((await restore('again.gpx', content)).statusCode).toBe(204);
+      expect(readdirSync(dir)).toEqual([key]); // same key: nothing else changes
+      expect((await api(`/api/admin/routes/${route.id}`)).json().gpxMissing).toBe(false);
+      expect((await api(`/api/admin/routes/${route.id}/gpx`)).statusCode).toBe(200);
+
+      const again = await restore('again.gpx', content);
+      expect(again.statusCode).toBe(409);
+      expect(again.json().code).toBe('gpx_present');
+      expect(
+        (await restore('x.gpx', content).then(() => api('/api/admin/routes/99/gpx'))).statusCode,
+      ).toBe(404);
+    });
   });
 });
 

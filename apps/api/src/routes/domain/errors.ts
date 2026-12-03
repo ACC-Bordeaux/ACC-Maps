@@ -31,3 +31,17 @@ export class RouteInUseError extends Error {
     );
   }
 }
+
+/** The GPX file offered to restore a route is not the one that was imported (different SHA-256). */
+export class GpxMismatchError extends Error {
+  constructor() {
+    super("Ce fichier n'est pas celui qui avait été importé pour ce parcours.");
+  }
+}
+
+/** The route's GPX file is still on the disk: there is nothing to restore. */
+export class GpxPresentError extends Error {
+  constructor() {
+    super('Le fichier GPX de ce parcours est présent : rien à rétablir.');
+  }
+}

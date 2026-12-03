@@ -8,6 +8,8 @@ import {
   DuplicateRouteError,
   GpxError,
   GpxFileMissingError,
+  GpxMismatchError,
+  GpxPresentError,
   RouteInUseError,
   RouteNotFoundError,
 } from '../domain/errors.js';
@@ -164,6 +166,12 @@ export async function routeEndpoints(
     if (err instanceof RouteNotFoundError) {
       return reply.code(404).send({ error: err.message });
     }
+    if (err instanceof GpxMismatchError) {
+      return reply.code(422).send({ error: err.message, code: 'gpx_mismatch' });
+    }
+    if (err instanceof GpxPresentError) {
+      return reply.code(409).send({ error: err.message, code: 'gpx_present' });
+    }
     if (err instanceof GpxFileMissingError) {
       return reply.code(404).send({ error: err.message, code: 'gpx_missing' });
     }
@@ -181,7 +189,7 @@ export async function routeEndpoints(
 
   app.get('/api/admin/routes', async () => ({ routes: service.list() }));
 
-  app.get('/api/admin/routes/:id', async (req) => service.get(parseId(req)));
+  app.get('/api/admin/routes/:id', async (req) => service.detail(parseId(req)));
 
   /** Edits the information entered by the mapper (JSON body). The track cannot be changed. */
   app.patch('/api/admin/routes/:id', async (req) =>
@@ -202,6 +210,14 @@ export async function routeEndpoints(
       .header('cache-control', 'private, no-store')
       .header('x-content-type-options', 'nosniff')
       .send(content);
+  });
+
+  /** Puts back the GPX file of a route whose file went missing (must be the file that was imported). */
+  app.put('/api/admin/routes/:id/gpx', async (req, reply) => {
+    const id = parseId(req);
+    const { file } = await readUpload(req);
+    await service.restoreGpx(id, file.content);
+    return reply.code(204).send();
   });
 
   /** Creates a route: `meta` field (JSON) + `file`. */
