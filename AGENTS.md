@@ -8,15 +8,15 @@ Guide pour les agents (et humains) qui travaillent sur ACC Maps : l'appli de par
 
 **Ce qui reste en français** : les textes affichés à l'utilisateur (interface, libellés, et les messages `error` renvoyés par l'API que le front affiche tels quels), les formats `fr-FR`, les noms de fichiers GPX du club (convention `08112026_route_82km_813d.gpx`), ainsi que cette documentation (`README.md`, `AGENTS.md`), les messages de commit et les descriptions de PR. Les libellés français d'un identifiant vivent dans une table `*_LABELS` de `packages/shared` (ex. `SLOT_LABELS`), jamais dans la valeur stockée. L'internationalisation viendra plus tard : ne pas disperser de texte français dans la logique.
 
-| Terme métier (français)                      | Identifiant (anglais)    | Valeurs                                                                                                   |
-| -------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------- |
-| parcours (un fichier GPX de la bibliothèque) | `route` / table `routes` |                                                                                                           |
-| pratique                                     | `discipline`             | `road`, `gravel`, `mtb` (affichés Route, Gravel, VTT)                                                     |
-| créneau                                      | `slot` / `slots`         | `wed_short`, `wed_long`, `weekend_short`, `weekend_long` (Mer. courte, Mer. longue, WE courte, WE longue) |
-| relief                                       | `relief`                 | `flat`, `hilly`, `mountainous`                                                                            |
-| sens de l'aller                              | `outboundDirection`      | `N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, `NW`                                                                |
-| sortie (à venir)                             | `outing`                 |                                                                                                           |
-| mappeur                                      | `mapper`                 | rôle `mapper` ; l'autre rôle est `superadmin`                                                             |
+| Terme métier (français)                      | Identifiant (anglais)    | Valeurs                                                                                                                           |
+| -------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| parcours (un fichier GPX de la bibliothèque) | `route` / table `routes` |                                                                                                                                   |
+| pratique                                     | `discipline`             | `road`, `gravel`, `mtb` (affichés Route, Gravel, VTT)                                                                             |
+| créneau                                      | `slot` / `slots`         | `wed_short`, `wed_long`, `sat_short`, `sat_long`, `sun_short`, `sun_long` (Mer./Sam./Dim. courte ou longue)                       |
+| relief                                       | `relief`                 | `flat`, `hilly`, `mountainous`                                                                                                    |
+| sens de l'aller                              | `outboundDirection`      | `N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, `NW`                                                                                        |
+| sortie (jour de roulage)                     | `group_ride`             | `wed` (mercredi), `sat` (samedi), `sun` (dimanche) ; un calendrier par pratique ; porte 0 à 2 parcours, un par créneau court/long |
+| mappeur                                      | `mapper`                 | rôle `mapper` ; l'autre rôle est `superadmin`                                                                                     |
 
 Attention au mot « route » : dans ce dépôt, une **`route`** est un parcours de la bibliothèque. Une route HTTP ou SvelteKit s'appelle un _endpoint_ (`routeEndpoints`, `http/endpoints.ts`) ou un _chemin_ (`src/routes/` de SvelteKit n'est qu'un dossier de pages). Les migrations déjà appliquées ne sont pas modifiées, hors commentaires.
 
@@ -88,9 +88,23 @@ http/             routes Fastify : lecture de la requête, validation Zod, tradu
 
 - D+ : hystérésis de 3 m (le bruit GPS/baro en dessous est ignoré). Sans altitude (moins de 90 % de points), D+ et relief restent `null`.
 - `relief` : D+/km < 7 = `flat`, < 18 = `hilly`, sinon `mountainous`.
-- Créneaux (`slots`) suggérés : < 50 km `wed_short`, < 70 `wed_long`, < 90 `weekend_short`, ≤ 130 `weekend_long`, au-delà aucun (hors catégorie). Le mappeur peut cocher autre chose.
+- Créneaux (`slots`) suggérés : < 50 km `wed_short`, < 70 `wed_long`, < 90 `sat_short` + `sun_short`, ≤ 130 `sat_long` + `sun_long`, au-delà aucun (hors catégorie). Le mappeur peut cocher autre chose.
 - Boucle : départ et arrivée à moins de 300 m. Sens de l'aller : cap vers le point à ~10 % du parcours (3 km max), rose des vents à 8 directions.
 - `discipline` : devinée depuis le nom de fichier (`..._route_...` → `road`, `gravel`, `vtt` → `mtb`), sinon **`road`** par défaut.
+
+## Planification (sorties)
+
+- Module `apps/api/src/group-rides/` (même découpage en couches que `routes/`, mêmes règles ESLint). Tables `group_rides` (une ligne par jour de sortie : `discipline`, `date`, `day`, unique sur `(discipline, date)`) et `group_ride_routes` (`group_ride_id`, `slot`, `route_id`, clé primaire `(group_ride_id, slot)`), migration `0003_group_rides.sql`.
+- **Un calendrier par pratique** (`road`, `gravel`, `mtb`) : on ne programme dans un calendrier que des parcours de la même pratique (422 `discipline_mismatch` sinon).
+- **Samedi et dimanche sont deux jours distincts** (`sat`, `sun`), pas un « week-end ». Les créneaux imposent le jour : `wed_*` un mercredi, `sat_*` un samedi, `sun_*` un dimanche (validé par le domaine, 400 sinon). La migration `0004_split_weekend_slots.sql` a converti les anciens créneaux `weekend_*` des parcours en `sat_*` + `sun_*`.
+- Une sortie est créée au premier parcours affecté et supprimée quand le dernier est retiré : une date sans ligne est simplement « à compléter ».
+- **Historique conservé** : aucune purge des sorties passées ; elles servent de source pour copier. Un parcours programmé, même dans le passé, ne peut pas être supprimé de la bibliothèque (`ON DELETE RESTRICT`, 409 `route_in_use`) : le retirer d'abord de la planification.
+- **Sorties passées en lecture seule** : une sortie dont la date est antérieure à aujourd'hui (heure de Paris, `Europe/Paris`) ne peut plus être modifiée ni vidée, et on ne peut pas copier vers une destination passée (409 `past_group_ride`). La date du jour reste modifiable. L'horloge est injectable (`buildApp(..., { today })`, `createTestApp(today)`) : les tests ne dépendent pas de la date réelle.
+- **Créer un parcours depuis la planification** : « + Créer un nouveau parcours » ouvre `/admin/routes/new?discipline=&date=&slot=` ; le formulaire impose la pratique du calendrier (non modifiable) et coche le créneau visé, puis revient sur `/admin/planification?…&route=<id>` qui rouvre la sortie et affecte le nouveau parcours au créneau (le contexte passe par `lib/planning.ts`, `parsePlanningContext` / `planningQuery`).
+- **Duplication** (`POST /api/admin/group-rides/duplicate`) : copie la plage `from..to` d'un calendrier de façon que `from` tombe sur `targetFrom` (saison → nouvelle saison, ou de date à date). Le décalage doit être un nombre entier de semaines (les jours de la semaine sont conservés). Un créneau déjà occupé à destination est laissé tel quel (`onConflict: 'skip'`, défaut) ou écrasé (`'replace'`) ; tout se fait dans une transaction ; la source n'est jamais modifiée. Il n'y a pas d'entité « saison » : une saison est une plage de dates.
+- Endpoints : `GET /api/admin/group-rides?discipline&from&to`, `GET /api/admin/group-rides/route-usage` (dernière date programmée par parcours, pour proposer les moins récemment roulés), `POST /api/admin/group-rides/duplicate`, `PUT|DELETE /api/admin/group-rides/:discipline/:date/slots/:slot`.
+- Front : `/admin/planification` (onglets Route / Gravel / VTT, 6 semaines affichées, colonnes Mercredi / Samedi / Dimanche, navigation avant/après) et `GroupRidePanel.svelte` (tiroir à droite sur ordinateur, feuille du bas sur mobile ; choix d'un parcours : « Adaptés » = parcours dont `slots` contient le créneau, ou toute la pratique).
+- Pas encore : publication Slack, boutons « Dupliquer la saison » et « Compléter automatiquement » dans l'interface (la duplication existe côté API).
 
 ## Front (SvelteKit 3, Svelte 5)
 
@@ -151,4 +165,4 @@ Pourquoi : la base de dev partagée ne doit contenir aucune donnée sensible (ha
 
 ## Hors périmètre pour l'instant
 
-Connexion Slack, gestion des comptes depuis l'interface, édition et suppression d'un parcours, téléchargement du GPX, planification des sorties, côté adhérent, détection des quasi-doublons, PROD.
+Connexion Slack et publication des sorties sur Slack, boutons « Dupliquer la saison » (l'API existe) et « Compléter automatiquement » de la planification, point de rendez-vous des sorties, gestion des comptes depuis l'interface, côté adhérent, détection des quasi-doublons, PROD.

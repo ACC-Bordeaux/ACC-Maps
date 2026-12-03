@@ -3,7 +3,7 @@ CREATE TABLE routes (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
   discipline TEXT NOT NULL CHECK (discipline IN ('road', 'gravel', 'mtb')),
-  slots TEXT NOT NULL DEFAULT '[]',    -- JSON: ["wed_short", "weekend_long", ...]
+  slots TEXT NOT NULL DEFAULT '[]',    -- JSON: ["wed_short", "sat_long", ...]
   -- File
   file_name TEXT NOT NULL,             -- original name, display only
   file_key TEXT NOT NULL UNIQUE,       -- name on disk (uuid.gpx), never derived from user input

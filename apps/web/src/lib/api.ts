@@ -1,6 +1,19 @@
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
-import type { ApiError, GpxAnalysis, Route, RouteMeta, RouteSummary } from '@accmaps/shared';
+import type {
+  ApiError,
+  Discipline,
+  GpxAnalysis,
+  IsoDate,
+  GroupRide,
+  GroupRideList,
+  Route,
+  RouteMeta,
+  RouteSummary,
+  RouteUsage,
+  SetGroupRideRouteBody,
+  Slot,
+} from '@accmaps/shared';
 
 export class ApiRequestError extends Error {
   constructor(
@@ -64,3 +77,27 @@ export function createRoute(file: File, meta: RouteMeta): Promise<Route> {
   form.append('file', file);
   return request('/api/admin/routes', { method: 'POST', body: form });
 }
+
+export const listGroupRides = (discipline: Discipline, from: IsoDate, to: IsoDate) =>
+  request<GroupRideList>(
+    `/api/admin/group-rides?discipline=${discipline}&from=${from}&to=${to}`,
+  ).then((r) => r.groupRides);
+
+export const getRouteUsage = () =>
+  request<{ usage: RouteUsage[] }>('/api/admin/group-rides/route-usage').then((r) => r.usage);
+
+/** Puts a route in a slot of the group ride of `date` (replaces the one already there). */
+export const setGroupRideRoute = (
+  discipline: Discipline,
+  date: IsoDate,
+  slot: Slot,
+  routeId: number,
+) =>
+  request<GroupRide>(`/api/admin/group-rides/${discipline}/${date}/slots/${slot}`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ routeId } satisfies SetGroupRideRouteBody),
+  });
+
+export const clearGroupRideSlot = (discipline: Discipline, date: IsoDate, slot: Slot) =>
+  request<null>(`/api/admin/group-rides/${discipline}/${date}/slots/${slot}`, { method: 'DELETE' });

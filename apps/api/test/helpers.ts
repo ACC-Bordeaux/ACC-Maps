@@ -15,14 +15,15 @@ export const TEST_USER = {
 export const ORIGIN = 'http://localhost:3000';
 
 /** Full app (two in-memory SQLite databases, GPX in a temporary folder) and its cleanup function. */
-export async function createTestApp() {
+/** `today` is fixed so that tests do not depend on the real date (group rides before it are read-only). */
+export async function createTestApp(today = '2025-01-01') {
   const dir = mkdtempSync(join(tmpdir(), 'accmaps-gpx-'));
   const config = loadConfig({ NODE_ENV: 'test', DATABASE_PATH: ':memory:', GPX_DIR: dir });
   const db = openDb(':memory:');
   const authDb = openDb(':memory:');
   migrate(db, APP_MIGRATIONS_DIR);
   migrate(authDb, AUTH_MIGRATIONS_DIR);
-  const app = await buildApp(config, db, authDb);
+  const app = await buildApp(config, db, authDb, { today: () => today });
 
   // A mapper account (public sign-up is disabled: go through the "admin" auth instance)
   await createAuth(config, authDb, { allowSignUp: true }).api.signUpEmail({ body: TEST_USER });

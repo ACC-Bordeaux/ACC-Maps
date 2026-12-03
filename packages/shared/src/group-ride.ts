@@ -1,0 +1,85 @@
+import type { Discipline, RouteSummary, Slot } from './route.js';
+
+/**
+ * Contract for the season planning. A "group ride" is a club ride day of one discipline: Wednesday,
+ * Saturday or Sunday. It carries up to two routes, one per length (short / long), identified by the
+ * route library's slots. Each discipline (road, gravel, mtb) has its own calendar.
+ */
+
+export const GROUP_RIDE_DAYS = ['wed', 'sat', 'sun'] as const;
+export type GroupRideDay = (typeof GROUP_RIDE_DAYS)[number];
+export const GROUP_RIDE_DAY_LABELS: Record<GroupRideDay, string> = {
+  wed: 'Mercredi',
+  sat: 'Samedi',
+  sun: 'Dimanche',
+};
+
+/** Which day a slot belongs to. */
+export const SLOT_GROUP_RIDE_DAY: Record<Slot, GroupRideDay> = {
+  wed_short: 'wed',
+  wed_long: 'wed',
+  sat_short: 'sat',
+  sat_long: 'sat',
+  sun_short: 'sun',
+  sun_long: 'sun',
+};
+
+/** The two slots of each day, short first. */
+export const GROUP_RIDE_SLOTS: Record<GroupRideDay, readonly [Slot, Slot]> = {
+  wed: ['wed_short', 'wed_long'],
+  sat: ['sat_short', 'sat_long'],
+  sun: ['sun_short', 'sun_long'],
+};
+
+/** Calendar date, `YYYY-MM-DD` (no time zone: a ride day is a day, not an instant). */
+export type IsoDate = string;
+
+export interface GroupRideRoute {
+  slot: Slot;
+  route: RouteSummary;
+}
+
+export interface GroupRide {
+  discipline: Discipline;
+  date: IsoDate;
+  day: GroupRideDay;
+  /** Zero to two routes, short first. */
+  routes: GroupRideRoute[];
+}
+
+export interface GroupRideList {
+  groupRides: GroupRide[];
+}
+
+/** When each route was last scheduled (latest group ride date), to suggest the least recently ridden. */
+export interface RouteUsage {
+  routeId: number;
+  lastDate: IsoDate;
+}
+
+export interface SetGroupRideRouteBody {
+  routeId: number;
+}
+
+/**
+ * Copies the group rides of `from..to` (inclusive) of a discipline's calendar so that `from` lands on
+ * `targetFrom`: a whole season to a new season, or any date range to another. The shift must be a
+ * whole number of weeks so that every group ride keeps its weekday.
+ */
+export interface DuplicateGroupRidesBody {
+  discipline: Discipline;
+  from: IsoDate;
+  to: IsoDate;
+  targetFrom: IsoDate;
+  /** What to do with a slot that already holds a route at the destination. Default: `skip`. */
+  onConflict?: 'skip' | 'replace';
+}
+
+export interface DuplicateGroupRidesResult {
+  /** Slots filled that were empty */
+  created: number;
+  /** Slots that already held a route and were replaced */
+  replaced: number;
+  /** Slots left untouched because they already held a route */
+  skipped: number;
+}

@@ -5,3 +5,4 @@ export interface HealthResponse {
 }
 
 export * from './route.js';
+export * from './group-ride.js';

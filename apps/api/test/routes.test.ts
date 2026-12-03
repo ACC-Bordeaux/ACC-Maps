@@ -235,7 +235,7 @@ describe('route library API', () => {
       const res = await patch(api, route.id, {
         name: '  Renamed  ',
         discipline: 'gravel',
-        slots: ['weekend_short', 'weekend_short', 'wed_short'],
+        slots: ['sat_short', 'sat_short', 'wed_short'],
       });
       expect(res.statusCode).toBe(200);
       const updated = res.json();
@@ -243,7 +243,7 @@ describe('route library API', () => {
         id: route.id,
         name: 'Renamed',
         discipline: 'gravel',
-        slots: ['weekend_short', 'wed_short'],
+        slots: ['sat_short', 'wed_short'],
         distanceM: route.distanceM,
         fileName: route.fileName,
       });

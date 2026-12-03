@@ -11,6 +11,7 @@
     hint = '',
     nameMissing = false,
     disabled = false,
+    lockedDiscipline,
   }: {
     name: string;
     discipline: Discipline;
@@ -21,6 +22,8 @@
     hint?: string;
     nameMissing?: boolean;
     disabled?: boolean;
+    /** Fixes the discipline (e.g. a route created for one discipline's calendar): the other choices are off. */
+    lockedDiscipline?: Discipline;
   } = $props();
 </script>
 
@@ -42,12 +45,27 @@
     <legend>Pratique</legend>
     <div class="row">
       {#each DISCIPLINES as d (d)}
-        <label class="chip" class:on={discipline === d}>
-          <input type="radio" name="discipline" value={d} bind:group={discipline} />
+        <label
+          class="chip"
+          class:on={discipline === d}
+          class:off={lockedDiscipline && d !== lockedDiscipline}
+        >
+          <input
+            type="radio"
+            name="discipline"
+            value={d}
+            bind:group={discipline}
+            disabled={lockedDiscipline !== undefined}
+          />
           {DISCIPLINE_LABELS[d]}
         </label>
       {/each}
     </div>
+    {#if lockedDiscipline}
+      <span class="muted">
+        Imposée par le calendrier de planification en cours ({DISCIPLINE_LABELS[lockedDiscipline]}).
+      </span>
+    {/if}
   </fieldset>
 
   <fieldset class="choices">
@@ -69,6 +87,10 @@
 </fieldset>
 
 <style>
+  .chip.off {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
   fieldset {
     border: 0;
     padding: 0;

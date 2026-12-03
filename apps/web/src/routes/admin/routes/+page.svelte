@@ -317,7 +317,7 @@
     margin-right: 8px;
     border-radius: 50%;
     background: var(--slot-bg);
-    border: 1.5px solid var(--slot-border);
+    border: 1.5px var(--slot-line, solid) var(--slot-border);
   }
   .chip.slot:has(input:checked) {
     background: var(--slot-bg);

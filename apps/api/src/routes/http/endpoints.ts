@@ -8,6 +8,7 @@ import {
   DuplicateRouteError,
   GpxError,
   GpxFileMissingError,
+  RouteInUseError,
   RouteNotFoundError,
 } from '../domain/errors.js';
 
@@ -156,6 +157,9 @@ export async function routeEndpoints(
       return reply
         .code(409)
         .send({ error: err.message, code: 'duplicate', existingId: err.existing.id });
+    }
+    if (err instanceof RouteInUseError) {
+      return reply.code(409).send({ error: err.message, code: 'route_in_use' });
     }
     if (err instanceof RouteNotFoundError) {
       return reply.code(404).send({ error: err.message });

@@ -22,3 +22,12 @@ export class GpxFileMissingError extends Error {
     super('Fichier GPX introuvable.');
   }
 }
+
+/** The route is scheduled in a group ride: take it off the planning before deleting it. */
+export class RouteInUseError extends Error {
+  constructor() {
+    super(
+      'Ce parcours est programmé dans une sortie : retirez-le de la planification avant de le supprimer.',
+    );
+  }
+}
