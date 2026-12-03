@@ -102,9 +102,10 @@ body {
 }
 
 /*
- * Slot colour codes, within the two-blue brand palette (no third colour):
- * Wednesday = light blue, Saturday = deep blue, Sunday = deep blue with a dashed outline;
- * short = outline, long = filled.
+ * Slot colour codes (outside the brand palette, by design): the colour gives the day,
+ * the fill gives the length. Wednesday = blue, Saturday = orange, Sunday = raspberry;
+ * short = light fill, long = solid fill. Text always spells the slot out; colour is only a cue.
+ * All text/background pairs pass 4.5:1.
  */
 .slot {
   --slot-bg: #fff;
@@ -113,34 +114,32 @@ body {
   --slot-line: solid;
 }
 .slot-wed_short {
-  --slot-bg: #fff;
-  --slot-fg: var(--bleu-profond);
-  --slot-border: var(--bleu-clair);
+  --slot-bg: #e3f0fb;
+  --slot-fg: #0b3f6e;
+  --slot-border: #1d6fb8;
 }
 .slot-wed_long {
-  --slot-bg: var(--bleu-clair);
-  --slot-fg: var(--bleu-profond);
-  --slot-border: var(--bleu-clair);
+  --slot-bg: #1d6fb8;
+  --slot-fg: #fff;
+  --slot-border: #1d6fb8;
 }
 .slot-sat_short {
-  --slot-bg: #fff;
-  --slot-fg: var(--bleu-profond);
-  --slot-border: var(--bleu-profond);
+  --slot-bg: #fdebdd;
+  --slot-fg: #7a2e00;
+  --slot-border: #c04f0a;
 }
 .slot-sat_long {
-  --slot-bg: var(--bleu-profond);
+  --slot-bg: #c04f0a;
   --slot-fg: #fff;
-  --slot-border: var(--bleu-profond);
+  --slot-border: #c04f0a;
 }
 .slot-sun_short {
-  --slot-bg: #fff;
-  --slot-fg: var(--bleu-profond);
-  --slot-border: var(--bleu-profond);
-  --slot-line: dashed;
+  --slot-bg: #fbe6f2;
+  --slot-fg: #6b1450;
+  --slot-border: #a02c78;
 }
 .slot-sun_long {
-  --slot-bg: var(--bleu-profond);
+  --slot-bg: #a02c78;
   --slot-fg: #fff;
-  --slot-border: var(--bleu-clair);
-  --slot-line: dashed;
+  --slot-border: #a02c78;
 }
