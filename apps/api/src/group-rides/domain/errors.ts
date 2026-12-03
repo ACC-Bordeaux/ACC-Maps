@@ -30,3 +30,10 @@ export class GroupRideSlotEmptyError extends Error {
     super('Aucun parcours dans ce créneau.');
   }
 }
+
+/** The date is beyond the planning horizon (current week + 12 months). */
+export class BeyondPlanningHorizonError extends Error {
+  constructor(limit: string) {
+    super(`La planification est limitée à 12 mois : dernière date planifiable le ${limit}.`);
+  }
+}

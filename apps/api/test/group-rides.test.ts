@@ -15,7 +15,7 @@ import {
 import { APP_MIGRATIONS_DIR, migrate, openDb } from '../src/db.js';
 import { authed, createTestApp, login } from './helpers.js';
 
-const today = () => '2025-01-01';
+const today = () => '2026-01-04'; // horizon: Sunday 2027-01-10
 
 /** Use cases tested with an in-memory fake: no HTTP, no SQLite. */
 function fakeRepo(routes: Record<number, Discipline>) {
@@ -131,7 +131,7 @@ describe('group ride service', () => {
     );
     expect(() => service.clearSlot('road', '2024-12-29', 'sun_short')).toThrow(PastGroupRideError);
     // the day itself is still open
-    expect(() => service.setRoute('road', '2025-01-01', 'wed_short', 1)).not.toThrow();
+    expect(() => service.setRoute('road', '2026-01-07', 'wed_short', 1)).not.toThrow();
     expect(() =>
       service.duplicate({
         discipline: 'road',
@@ -193,7 +193,8 @@ describe('group rides API', () => {
   });
 
   async function setup(today?: string) {
-    const t = await createTestApp(today);
+    // Default "today" keeps the 2027 dates used below inside the 12-month planning horizon
+    const t = await createTestApp(today ?? '2026-12-03');
     cleanups.push(t.close);
     const api = authed(t.app, await login(t.app));
     const create = async (name: string, shift: number, discipline: Discipline = 'road') => {
@@ -374,6 +375,22 @@ describe('group rides API', () => {
     expect(await list('2027-01-01', '2027-01-31', 'mtb')).toEqual([]);
   });
 
+  it('refuses to plan beyond the end of the week 12 months from now', async () => {
+    // Thursday of week 49 2026: the last plannable day is Sunday of week 48 2027
+    const { api, create, put } = await setup('2026-12-03');
+    const a = await create('Parcours A', 0);
+    expect((await put('sun_short', a, '2027-12-05')).statusCode).toBe(200);
+    const late = await put('wed_short', a, '2027-12-08');
+    expect(late.statusCode).toBe(409);
+    expect(late.json()).toMatchObject({ code: 'beyond_planning_horizon' });
+    const auto = await api({
+      method: 'POST',
+      url: '/api/admin/group-rides/autofill',
+      payload: { discipline: 'road', from: '2027-12-01', to: '2027-12-12' },
+    });
+    expect(auto.statusCode).toBe(409);
+  });
+
   it('refuses to change a past group ride but still lists it', async () => {
     const { api, create, put, list } = await setup('2025-01-01');
     const a = await create('Parcours A', 0);
@@ -415,7 +432,7 @@ describe('group rides API', () => {
   });
 
   it('duplicates a season onto the next one and keeps the source', async () => {
-    const { api, create, put, list } = await setup();
+    const { api, create, put, list } = await setup('2026-01-04');
     const a = await create('Parcours A', 0);
     const b = await create('Parcours B', 0.1);
     await put('wed_short', a, '2026-01-07');

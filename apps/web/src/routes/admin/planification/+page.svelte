@@ -18,6 +18,7 @@
     GROUP_RIDE_SLOTS,
     SLOT_GROUP_RIDE_DAY,
     SLOT_LABELS,
+    lastPlannableDate,
   } from '@accmaps/shared';
   import {
     autofillGroupRides,
@@ -90,6 +91,13 @@
   const from = $derived(start);
   const to = $derived(addDays(start, WEEKS * 7 - 1));
   const todayDate = $derived(today());
+  /** Planning stops at the end of the week 12 months from now. */
+  const limitDate = $derived(lastPlannableDate(todayDate));
+  /** Latest date the "jusqu'au" fields accept: the API cap on a period, and the planning horizon. */
+  const maxEnd = $derived.by(() => {
+    const cap = addDays(from, MAX_FILL_DAYS);
+    return cap < limitDate ? cap : limitDate;
+  });
   /** Last day of the automatic fill: the end of the displayed period unless a date was chosen. */
   const autofillTo = $derived(endDate || to);
   const MAX_FILL_DAYS = 399; // the API refuses longer periods
@@ -97,6 +105,8 @@
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return 'Choisissez une date de fin.';
     if (date < todayDate) return 'La date de fin est déjà passée.';
     if (date < from) return 'La date de fin précède le début de la période affichée.';
+    if (date > limitDate)
+      return `La planification est limitée à 12 mois : dernière date planifiable le ${formatLongDate(limitDate)}.`;
     if (date > addDays(from, MAX_FILL_DAYS)) return 'La période est limitée à environ 13 mois.';
     return null;
   }
@@ -293,7 +303,12 @@
   <button type="button" class="btn ghost" onclick={() => (start = mondayOf(today()))}>
     Aujourd'hui
   </button>
-  <button type="button" class="btn ghost" onclick={() => (start = addDays(start, WEEKS * 7))}>
+  <button
+    type="button"
+    class="btn ghost"
+    disabled={to >= limitDate}
+    onclick={() => (start = addDays(start, WEEKS * 7))}
+  >
     Après →
   </button>
   <button
@@ -358,7 +373,7 @@
       class="until-date"
       bind:value={clearEnd}
       min={todayDate}
-      max={addDays(from, MAX_FILL_DAYS)}
+      max={maxEnd}
     />
   </div>
   {#if clearRangeError}<p class="error" role="alert">{clearRangeError}</p>{/if}
@@ -412,7 +427,7 @@
       class="until-date"
       bind:value={endDate}
       min={todayDate}
-      max={addDays(from, MAX_FILL_DAYS)}
+      max={maxEnd}
     />
   </div>
   {#if autofillRangeError}<p class="error" role="alert">{autofillRangeError}</p>{/if}
@@ -477,7 +492,8 @@
             type="button"
             class="cell"
             class:current={selected?.date === cell.date}
-            class:past={cell.date < todayDate}
+            class:past={cell.date < todayDate || cell.date > limitDate}
+            disabled={cell.date > limitDate}
             aria-label={`Ouvrir ${formatLongDate(cell.date)}`}
             onclick={() => open(cell.date, cell.day)}
           >
@@ -496,7 +512,7 @@
                     <span>{formatKm(route.distanceM)} · {formatMeters(route.elevationGainM)}</span>
                   </span>
                 </span>
-              {:else if cell.date >= todayDate}
+              {:else if cell.date >= todayDate && cell.date <= limitDate}
                 <span class="item add">
                   <span class="tag slot slot-{slot}">{LENGTH_LABELS[slotLength(slot)]}</span>
                   <span class="text"><strong>+ Ajouter un parcours</strong></span>
