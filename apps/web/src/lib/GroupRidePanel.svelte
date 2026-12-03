@@ -140,13 +140,21 @@
             <span class="tag slot slot-{slot}">{LENGTH_LABELS[slotLength(slot)]}</span>
             {#if route}
               <div class="assigned">
-                <div class="thumb">
-                  <TrackPreview track={route.thumb} label="" marker={false} stroke={9} />
-                </div>
-                <div class="info">
-                  <strong>{route.name}</strong>
-                  <span>{formatKm(route.distanceM)} · {formatMeters(route.elevationGainM)} D+</span>
-                </div>
+                <a
+                  class="detail"
+                  href={resolve('/admin/routes/[id]', { id: String(route.id) })}
+                  aria-label={`Voir le détail du parcours ${route.name}`}
+                >
+                  <div class="thumb">
+                    <TrackPreview track={route.thumb} label="" marker={false} stroke={9} />
+                  </div>
+                  <div class="info">
+                    <strong>{route.name}</strong>
+                    <span>
+                      {formatKm(route.distanceM)} · {formatMeters(route.elevationGainM)} D+
+                    </span>
+                  </div>
+                </a>
                 <div class="row-actions">
                   {#if !past}
                     <button
@@ -409,6 +417,19 @@
     padding: 10px;
     border-radius: 12px;
     background: var(--voile);
+  }
+  /* The thumbnail and the text open the route's detail page */
+  .detail {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: inherit;
+    text-decoration: none;
+  }
+  .detail:hover strong {
+    text-decoration: underline;
   }
   .thumb {
     width: 64px;
