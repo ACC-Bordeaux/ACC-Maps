@@ -7,6 +7,7 @@ import {
   InvalidGroupRideError,
   GroupRideRouteNotFoundError,
   GroupRideSlotEmptyError,
+  BeyondPlanningHorizonError,
   PastGroupRideError,
   RouteDisciplineMismatchError,
 } from '../domain/errors.js';
@@ -44,6 +45,9 @@ export async function groupRideEndpoints(
     if (err instanceof InvalidGroupRideError) return reply.code(400).send({ error: err.message });
     if (err instanceof GroupRideRouteNotFoundError || err instanceof GroupRideSlotEmptyError) {
       return reply.code(404).send({ error: err.message });
+    }
+    if (err instanceof BeyondPlanningHorizonError) {
+      return reply.code(409).send({ error: err.message, code: 'beyond_planning_horizon' });
     }
     if (err instanceof PastGroupRideError) {
       return reply.code(409).send({ error: err.message, code: 'past_group_ride' });

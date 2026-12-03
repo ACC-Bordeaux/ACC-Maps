@@ -1,4 +1,4 @@
-import { SLOTS } from '@accmaps/shared';
+import { SLOTS, lastPlannableDate } from '@accmaps/shared';
 import type {
   AutofillGroupRidesResult,
   AutofillPreview,
@@ -13,6 +13,7 @@ import type {
   Slot,
 } from '@accmaps/shared';
 import {
+  BeyondPlanningHorizonError,
   InvalidGroupRideError,
   GroupRideRouteNotFoundError,
   GroupRideSlotEmptyError,
@@ -70,6 +71,11 @@ export function createGroupRideService(deps: {
   const assertNotPast = (date: IsoDate) => {
     if (date < today()) throw new PastGroupRideError();
   };
+  /** Planning stops at the end of the week 12 months from now; `date` is the last day written. */
+  const assertPlannable = (date: IsoDate) => {
+    const limit = lastPlannableDate(today());
+    if (date > limit) throw new BeyondPlanningHorizonError(limit);
+  };
   /** Empty slots of the period from today on, and the `date|routeId` pairs already scheduled there. */
   function emptyIn(discipline: Discipline, from: IsoDate, to: IsoDate) {
     checkRange(from, to);
@@ -95,6 +101,7 @@ export function createGroupRideService(deps: {
     setRoute(discipline, date, slot, routeId) {
       const day = groupRideDayFor(date, slot);
       assertNotPast(date);
+      assertPlannable(date);
       const routeDiscipline = repo.routeDiscipline(routeId);
       if (routeDiscipline === undefined) throw new GroupRideRouteNotFoundError();
       if (routeDiscipline !== discipline) throw new RouteDisciplineMismatchError();
@@ -120,6 +127,7 @@ export function createGroupRideService(deps: {
           'Le décalage doit être un nombre entier de semaines (la destination doit tomber le même jour de la semaine).',
         );
       }
+      assertPlannable(addDays(to, shift)); // the last copied date must stay within the horizon
       // Snapshot first: copying onto an overlapping range must not re-copy what it just wrote
       const items: SlotAssignment[] = repo.list(discipline, from, to).flatMap((o) =>
         o.routes.map((r) => ({
@@ -133,6 +141,8 @@ export function createGroupRideService(deps: {
     },
 
     autofill(discipline, from, to) {
+      checkRange(from, to);
+      assertPlannable(to);
       const { slots, busy } = emptyIn(discipline, from, to);
       const plan = planAutofill(slots, repo.autofillCandidates(discipline), busy);
       // 'skip' keeps the guarantee that nothing already scheduled is overwritten
@@ -141,6 +151,8 @@ export function createGroupRideService(deps: {
     },
 
     autofillPreview(discipline, from, to) {
+      checkRange(from, to);
+      assertPlannable(to);
       const { slots } = emptyIn(discipline, from, to);
       const candidates = repo.autofillCandidates(discipline);
       return {

@@ -34,6 +34,18 @@ export const GROUP_RIDE_SLOTS: Record<GroupRideDay, readonly [Slot, Slot]> = {
 /** Calendar date, `YYYY-MM-DD` (no time zone: a ride day is a day, not an instant). */
 export type IsoDate = string;
 
+/**
+ * Last plannable day: the Sunday of the ISO week that contains `today` plus one year
+ * (week 49 of 2026 → Sunday of week 48 of 2027). Nothing is planned beyond it.
+ */
+export function lastPlannableDate(today: IsoDate): IsoDate {
+  const t = new Date(`${today}T00:00:00Z`);
+  t.setUTCFullYear(t.getUTCFullYear() + 1);
+  const daysToSunday = (7 - t.getUTCDay()) % 7; // 0 = Sunday
+  t.setUTCDate(t.getUTCDate() + daysToSunday);
+  return t.toISOString().slice(0, 10);
+}
+
 export interface GroupRideRoute {
   slot: Slot;
   route: RouteSummary;
