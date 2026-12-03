@@ -13,6 +13,7 @@
     busyLabel = 'Veuillez patienter…',
     busy = false,
     confirmDisabled = false,
+    danger = false,
     onconfirm,
     children,
   }: {
@@ -23,6 +24,8 @@
     busy?: boolean;
     /** Disables the confirm button (a form in the dialog is not valid yet) */
     confirmDisabled?: boolean;
+    /** Red confirm button, for an irreversible action */
+    danger?: boolean;
     onconfirm: () => void;
     children: Snippet;
   } = $props();
@@ -57,7 +60,13 @@
       <button type="button" class="btn ghost" onclick={() => (open = false)} disabled={busy}>
         Annuler
       </button>
-      <button type="button" class="btn" onclick={onconfirm} disabled={busy || confirmDisabled}>
+      <button
+        type="button"
+        class="btn"
+        class:destructive={danger}
+        onclick={onconfirm}
+        disabled={busy || confirmDisabled}
+      >
         {busy ? busyLabel : confirmLabel}
       </button>
     </div>
@@ -92,10 +101,39 @@
     font-size: 14px;
     line-height: 1.35;
   }
+  /* Irreversible action: red, the one place where the charter allows it */
+  .destructive {
+    background: #b3261e;
+    border-color: #b3261e;
+    color: #fff;
+  }
   .actions {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 8px;
+  }
+  /* Phone: the title and the buttons stay in view, only the body scrolls */
+  @media (max-width: 800px) {
+    dialog[open] {
+      display: flex;
+      max-height: calc(100dvh - 32px);
+    }
+    .panel {
+      flex: 1;
+      min-height: 0;
+      box-sizing: border-box;
+      width: 100%;
+    }
+    .body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+    }
+    .actions {
+      flex-shrink: 0;
+      padding-top: 14px;
+      border-top: 1px solid var(--voile);
+    }
   }
 </style>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
+  import Toast from '../../../../lib/Toast.svelte';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import type { Discipline, GpxAnalysis, Slot } from '@accmaps/shared';
@@ -27,13 +28,14 @@
 
   let saving = $state(false);
   let saveError = $state<string | null>(null);
-  let duplicateId = $state<number | null>(null);
   let submitted = $state(false);
+  // Set when the file is already in the library: the message links to that route
+  let duplicate = $state<{ id: number; name: string } | null>(null);
 
   async function pick(f: File | undefined) {
     if (!f) return;
     fileError = saveError = null;
-    duplicateId = null;
+    duplicate = null;
     submitted = false;
     if (f.size > MAX_BYTES) {
       fileError = 'Fichier trop volumineux (10 Mo maximum).';
@@ -63,6 +65,7 @@
     e.preventDefault();
     submitted = true;
     saveError = null;
+    duplicate = null;
     if (!file || !analysis || name.trim() === '') return;
     saving = true;
     try {
@@ -80,8 +83,8 @@
         await goto(resolve('/admin/routes'));
       }
     } catch (err) {
-      if (err instanceof ApiRequestError && err.body?.code === 'duplicate') {
-        duplicateId = err.body.existingId ?? null;
+      if (err instanceof ApiRequestError && err.body?.code === 'duplicate' && err.body.existingId) {
+        duplicate = { id: err.body.existingId, name: err.body.existingName ?? 'ce parcours' };
       }
       saveError = err instanceof Error ? err.message : String(err);
     } finally {
@@ -197,10 +200,17 @@
     </section>
 
     {#if saveError}
-      <p class="error box" role="alert">
-        {saveError}
-        {#if duplicateId}<a href={resolve('/admin/routes')}>Voir la bibliothèque</a>{/if}
-      </p>
+      <Toast kind="warn" onclose={() => (saveError = null)}>
+        {#if duplicate}
+          Ce fichier est déjà au catalogue (« <a
+            href={resolve('/admin/routes/[id]', { id: String(duplicate.id) })}
+          >
+            {duplicate.name}
+          </a> »).
+        {:else}
+          {saveError}
+        {/if}
+      </Toast>
     {/if}
     <div class="actions">
       <a class="btn ghost" href={resolve('/admin/routes')}>Annuler</a>
@@ -263,5 +273,61 @@
     justify-content: flex-end;
     gap: 8px;
     padding: 6px 0;
+  }
+
+  /* Mobile: single column, the preview right after the file card, actions in a bar fixed at the bottom */
+  @media (max-width: 800px) {
+    .layout {
+      flex-direction: column;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      gap: 12px;
+    }
+    form {
+      display: contents;
+    }
+    form > .card:nth-of-type(1) {
+      order: 1;
+    }
+    .layout > :global(aside) {
+      order: 2;
+    }
+    form > .card:nth-of-type(2) {
+      order: 3;
+    }
+    .card {
+      padding: 16px;
+    }
+    .drop {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+      padding: 12px;
+    }
+    .grow {
+      min-width: 0;
+    }
+    .drop :global(.btn) {
+      justify-content: center;
+    }
+    .actions {
+      order: 5;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 16;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+      background: #fff;
+      border-top: 1px solid var(--bleu-clair);
+    }
+    .actions :global(.btn) {
+      height: 48px;
+      justify-content: center;
+      font-size: 15px;
+    }
   }
 </style>

@@ -156,9 +156,12 @@ export async function routeEndpoints(
       return reply.code(422).send({ error: err.message, code: 'invalid_gpx' });
     }
     if (err instanceof DuplicateRouteError) {
-      return reply
-        .code(409)
-        .send({ error: err.message, code: 'duplicate', existingId: err.existing.id });
+      return reply.code(409).send({
+        error: err.message,
+        code: 'duplicate',
+        existingId: err.existing.id,
+        existingName: err.existing.name,
+      });
     }
     if (err instanceof RouteInUseError) {
       return reply.code(409).send({ error: err.message, code: 'route_in_use' });

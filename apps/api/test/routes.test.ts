@@ -166,7 +166,11 @@ describe('route library API', () => {
     expect((await send()).statusCode).toBe(201);
     const dup = await send();
     expect(dup.statusCode).toBe(409);
-    expect(dup.json()).toMatchObject({ code: 'duplicate', existingId: 1 });
+    expect(dup.json()).toMatchObject({
+      code: 'duplicate',
+      existingId: 1,
+      existingName: expect.any(String),
+    });
     expect(readdirSync(dir)).toHaveLength(1);
   });
 

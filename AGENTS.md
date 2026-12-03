@@ -12,7 +12,7 @@ Guide pour les agents (et humains) qui travaillent sur ACC Maps : l'appli de par
 | -------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
 | parcours (un fichier GPX de la bibliothèque) | `route` / table `routes` |                                                                                                                                   |
 | pratique                                     | `discipline`             | `road`, `gravel`, `mtb` (affichés Route, Gravel, VTT)                                                                             |
-| créneau                                      | `slot` / `slots`         | `wed_short`, `wed_long`, `sat_short`, `sat_long`, `sun_short`, `sun_long` (Mer./Sam./Dim. courte ou longue)                       |
+| créneau                                      | `slot` / `slots`         | `wed_short`, `wed_long`, `sat_short`, `sat_long`, `sun_short`, `sun_long` (Mer./Sam./Dim. court ou long)                          |
 | relief                                       | `relief`                 | `flat`, `hilly`, `mountainous`                                                                                                    |
 | sens de l'aller                              | `outboundDirection`      | `N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, `NW`                                                                                        |
 | sortie (jour de roulage)                     | `group_ride`             | `wed` (mercredi), `sat` (samedi), `sun` (dimanche) ; un calendrier par pratique ; porte 0 à 2 parcours, un par créneau court/long |
@@ -124,10 +124,11 @@ http/             routes Fastify : lecture de la requête, validation Zod, tradu
 Charte ACC Bordeaux 2026 (maquettes : https://claude.ai/artifact/PE7K9GXHfRDtQ5MoYTqfQf, écrans « Backoffice mappeurs »).
 
 - Couleurs : bleu profond `#04073C`, bleu clair `#70B1DB`, blanc, voile `#EBF4FA`. Variables CSS dans `apps/web/src/app.css`. **Pas de troisième couleur ni de rouge** : les états se distinguent par le plein, le contour et le pointillé (erreur ou incomplet = contour pointillé bleu profond).
-- **Exception : les étiquettes de créneau** (`.slot-*` dans `app.css`, maquette « Proposition — couleurs des types de sortie ») : la couleur indique le jour (mercredi bleu `#1D6FB8`, samedi orange `#C04F0A`, dimanche framboise `#A02C78`), le remplissage indique la longueur (courte = fond clair, longue = fond plein). Le texte reste écrit en entier. Le pointillé n'encode plus le type : il reste pour les cases vides et les actions.
+- **Exception : les étiquettes de créneau** (`.slot-*` dans `app.css`, maquette « Proposition — couleurs des types de sortie ») : la couleur indique le jour (mercredi bleu `#1D6FB8`, samedi orange `#C04F0A`, dimanche framboise `#A02C78`), le remplissage indique la longueur (court = fond clair, long = fond plein). Le texte reste écrit en entier. Le pointillé n'encode plus le type : il reste pour les cases vides et les actions.
+- **Messages** (`lib/Toast.svelte`, en haut de l'écran, fermeture au bout de 10 s ou par la croix) : vert avec coche = action réussie, orange avec panneau = avertissement ou erreur. Le bouton rouge « Vider la période » de la modale (case « Je suis sûr… » à cocher d'abord) est le seul rouge, à la demande du mainteneur (avec l'exception `gpx_mismatch`). Les encadrés d'information sont bleus (voile + bleu clair).
 - Police : Arimo uniquement (`@fontsource/arimo`, auto-hébergée). Titres en capitales gras, textes en bas de casse alignés à gauche.
 - Composants arrondis (boutons et champs 20 px de rayon, cartes 16 px).
-- Le logo officiel n'est pas intégré (texte « ACC BORDEAUX » en attendant).
+- Logo ACC Bordeaux (blanc, fond transparent) : `apps/web/src/lib/assets/logo-acc.png`, affiché dans le bandeau/menu de l'admin (même fichier que la maquette). Il n'est pas sur la page de connexion (carte blanche).
 
 ## Deux bases de données (`data-dev/` versionnée, `data-local/` non)
 

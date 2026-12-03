@@ -78,7 +78,7 @@
   </div>
   <div class="header-actions">
     <a class="btn ghost" href={resolve('/admin/routes/import')}>Importer un dossier</a>
-    <a class="btn" href={resolve('/admin/routes/new')}>+ Nouveau parcours</a>
+    <a class="btn new-desktop" href={resolve('/admin/routes/new')}>+ Nouveau parcours</a>
   </div>
 </header>
 
@@ -137,8 +137,76 @@
       {#if filtered}<button type="button" class="reset" onclick={reset}>
           Réinitialiser les filtres
         </button>{/if}
+      <button type="button" class="sort-mobile" onclick={cycleSort}>
+        À venir <span aria-hidden="true">{sort === 'asc' ? '↑' : sort === 'desc' ? '↓' : '↕'}</span>
+        <span class="sr-only">
+          {sort === 'asc' ? ', tri croissant' : sort === 'desc' ? ', tri décroissant' : ''}
+        </span>
+      </button>
     </div>
   </section>
+  <!-- Mobile: one card per route instead of the table -->
+  <ul class="cards" aria-label="Liste des parcours">
+    {#each shown as p (p.id)}
+      <li>
+        <a class="card-link" href={resolve('/admin/routes/[id]', { id: String(p.id) })}>
+          <div class="thumb">
+            <TrackPreview
+              track={p.thumb}
+              label=""
+              width={50}
+              height={36}
+              stroke={2.5}
+              marker={false}
+            />
+          </div>
+          <div class="card-body">
+            <strong>{p.name}</strong>
+            <span>
+              {formatKm(p.distanceM)} · {formatMeters(p.elevationGainM)} D+ · {DISCIPLINE_LABELS[
+                p.discipline
+              ]}{p.relief ? ` · ${RELIEF_LABELS[p.relief]}` : ''}
+            </span>
+            <span class="card-tags">
+              {#each p.slots as c (c)}<SlotTag slot={c} />{:else}<span class="tag dashed">
+                  Hors catégorie
+                </span>{/each}
+            </span>
+            <span class="card-next">À venir : {upcomingOf(p.id)}</span>
+          </div>
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M9 6l6 6-6 6" />
+          </svg>
+        </a>
+      </li>
+    {:else}
+      <li class="muted none">Aucun parcours ne correspond aux filtres.</li>
+    {/each}
+  </ul>
+  <a class="fab" href={resolve('/admin/routes/new')}>
+    <svg
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.2"
+      stroke-linecap="round"
+      aria-hidden="true"
+    >
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+    Nouveau parcours
+  </a>
   <section class="table-card" aria-label="Liste des parcours">
     <table>
       <colgroup>
@@ -510,6 +578,11 @@
     border: 1.5px dashed var(--bleu-profond);
     padding: 1.5px 6.5px;
   }
+  .cards,
+  .fab,
+  .sort-mobile {
+    display: none;
+  }
   .empty {
     background: #fff;
     border-radius: 16px;
@@ -527,5 +600,132 @@
     border-radius: 16px;
     background: #fff;
     border: 2px dashed var(--bleu-profond);
+  }
+
+  /* Mobile: cards instead of the table, chip rows that scroll sideways, floating "new" button */
+  @media (max-width: 800px) {
+    h1 {
+      font-size: 26px;
+    }
+    header {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+    }
+    .new-desktop {
+      display: none;
+    }
+    .header-actions .btn {
+      flex: 1;
+      justify-content: center;
+    }
+    .groups {
+      flex-direction: column;
+      gap: 8px;
+    }
+    fieldset {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    legend {
+      float: none;
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .chip {
+      min-height: 40px;
+      padding-inline: 12px;
+      white-space: nowrap;
+    }
+    .sort-mobile {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-left: auto;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 20px;
+      border: 1px solid var(--bleu-clair);
+      background: #fff;
+      color: inherit;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .table-card {
+      display: none;
+    }
+    .cards {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    .card-link {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px;
+      border-radius: 14px;
+      background: #fff;
+      color: inherit;
+      text-decoration: none;
+    }
+    .cards .thumb {
+      width: 64px;
+      height: 52px;
+      border-radius: 10px;
+      align-self: flex-start;
+    }
+    .card-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 13px;
+    }
+    .card-body strong {
+      font-size: 15px;
+      overflow-wrap: anywhere;
+    }
+    .card-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .card-next {
+      font-size: 12px;
+    }
+    .cards .none {
+      padding: 24px;
+      text-align: center;
+      background: #fff;
+      border-radius: 14px;
+    }
+    .fab {
+      position: fixed;
+      right: 16px;
+      bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+      z-index: 10;
+      height: 52px;
+      padding: 0 18px;
+      border-radius: 26px;
+      background: var(--bleu-profond);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 15px;
+      text-decoration: none;
+      box-shadow: 0 6px 16px rgb(4 7 60 / 0.3);
+    }
   }
 </style>

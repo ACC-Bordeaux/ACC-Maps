@@ -47,7 +47,16 @@
     onclear: (slot: Slot) => void;
   } = $props();
 
-  const LENGTH_LABELS = { short: 'Courte', long: 'Longue' } as const;
+  const LENGTH_LABELS = { short: 'Court', long: 'Long' } as const;
+  /** Distance range the club suggests for each slot (same thresholds as the suggested slots on a new route). */
+  const SLOT_RANGE_LABELS: Record<Slot, string> = {
+    wed_short: 'moins de 50 km',
+    wed_long: '50–69 km',
+    sat_short: '70–89 km',
+    sun_short: '70–89 km',
+    sat_long: '90–130 km',
+    sun_long: '90–130 km',
+  };
   const slotLength = (slot: Slot) => (slot.endsWith('_short') ? 'short' : 'long');
 
   let dialog = $state<HTMLDialogElement | null>(null);
@@ -101,6 +110,7 @@
 
 <dialog
   bind:this={dialog}
+  class:picking={picking !== null}
   aria-labelledby="group-ride-title"
   {onclose}
   onclick={(e) => {
@@ -108,6 +118,7 @@
   }}
 >
   <div class="sheet">
+    <span class="grip" aria-hidden="true"></span>
     {#if picking === null}
       <header>
         <div>
@@ -137,7 +148,7 @@
         {#each slots as slot (slot)}
           {@const route = byslot.get(slot)}
           <li>
-            <span class="tag slot slot-{slot}">{LENGTH_LABELS[slotLength(slot)]}</span>
+            <span class="tag slot slot-{slot} outer">{LENGTH_LABELS[slotLength(slot)]}</span>
             {#if route}
               <div class="assigned">
                 <a
@@ -149,11 +160,27 @@
                     <TrackPreview track={route.thumb} label="" marker={false} stroke={9} />
                   </div>
                   <div class="info">
+                    <span class="tag slot slot-{slot} m-tag">
+                      {LENGTH_LABELS[slotLength(slot)]}
+                    </span>
                     <strong>{route.name}</strong>
                     <span>
                       {formatKm(route.distanceM)} · {formatMeters(route.elevationGainM)} D+
                     </span>
                   </div>
+                  <svg
+                    class="chevron"
+                    viewBox="0 0 24 24"
+                    width="20"
+                    height="20"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M9 6l6 6-6 6" />
+                  </svg>
                 </a>
                 <div class="row-actions">
                   {#if !past}
@@ -175,6 +202,42 @@
                     </button>
                   {/if}
                 </div>
+                {#if !past}
+                  <div class="m-actions">
+                    <button type="button" disabled={busy} onclick={() => startPicking(slot)}>
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="18"
+                        height="18"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M4 8h13l-3-3M20 16H7l3 3" />
+                      </svg>
+                      Remplacer
+                    </button>
+                    <button type="button" disabled={busy} onclick={() => onclear(slot)}>
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="18"
+                        height="18"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+                      </svg>
+                      Retirer
+                    </button>
+                  </div>
+                {/if}
               </div>
             {:else if past}
               <p class="none-past">Aucun parcours.</p>
@@ -185,7 +248,24 @@
                 disabled={busy}
                 onclick={() => startPicking(slot)}
               >
-                + Ajouter un parcours
+                <span class="tag slot slot-{slot} m-tag">{LENGTH_LABELS[slotLength(slot)]}</span>
+                <span class="d-only">+ Ajouter un parcours</span>
+                <span class="m-label">
+                  Choisir un parcours {slotLength(slot) === 'short' ? 'court' : 'long'}
+                </span>
+                <svg
+                  class="plus"
+                  viewBox="0 0 24 24"
+                  width="20"
+                  height="20"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
               </button>
             {/if}
           </li>
@@ -246,7 +326,7 @@
             aria-pressed={fit}
             onclick={() => (fit = true)}
           >
-            Adaptés · {LENGTH_LABELS[slotLength(picking)]}
+            Adaptés · {SLOT_RANGE_LABELS[picking]}
           </button>
           <button
             type="button"
@@ -297,7 +377,7 @@
         {/each}
       </ul>
       <footer>
-        <span>Pas le bon parcours ?</span>
+        <span class="ask">Pas le bon parcours ?</span>
         <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() + query string, see newRouteHref -->
         <a class="btn ghost" href={newRouteHref(picking)}> + Créer un nouveau parcours </a>
       </footer>
@@ -319,6 +399,9 @@
   dialog::backdrop {
     background: rgb(4 7 60 / 0.35);
   }
+  .grip {
+    display: none;
+  }
   /* Desktop: drawer on the right */
   @media (min-width: 801px) {
     dialog {
@@ -339,6 +422,131 @@
       max-width: none;
       max-height: calc(100dvh - 48px);
       border-radius: 20px 20px 0 0;
+    }
+    /* Choosing a route: almost full height, the list scrolls and the footer stays in reach */
+    dialog.picking {
+      height: calc(100dvh - 48px);
+      overflow: hidden;
+    }
+    .sheet {
+      padding: 10px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+    }
+    dialog.picking .sheet {
+      height: 100%;
+      min-height: 0;
+    }
+    /* Group ride sheet: one bordered card per slot (mockup D2) */
+    .sheet .outer,
+    .sheet .row-actions,
+    .sheet .d-only {
+      display: none;
+    }
+    .sheet .m-tag {
+      display: inline-block;
+      align-self: flex-start;
+    }
+    .sheet .chevron {
+      display: block;
+      flex-shrink: 0;
+    }
+    .sheet .slots li {
+      gap: 0;
+    }
+    .sheet .assigned {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0;
+      padding: 0;
+      background: #fff;
+      border: 1px solid var(--bleu-clair);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .sheet .assigned .detail {
+      padding: 12px;
+    }
+    .sheet .assigned .info {
+      gap: 4px;
+    }
+    .sheet .assigned .info strong {
+      font-size: 16px;
+    }
+    .sheet .assigned .thumb {
+      background: var(--voile);
+    }
+    .sheet .m-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      border-top: 1px solid var(--voile);
+    }
+    .sheet .m-actions button {
+      height: 48px;
+      border: 0;
+      background: #fff;
+      color: inherit;
+      font: inherit;
+      font-weight: 700;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .sheet .m-actions button + button {
+      border-left: 1px solid var(--voile);
+    }
+    .slots .add {
+      min-height: 64px;
+      height: auto;
+      padding: 12px;
+      border-radius: 16px;
+      justify-content: flex-start;
+      gap: 12px;
+      text-align: left;
+    }
+    .sheet .slots .add .m-tag {
+      align-self: center;
+    }
+    .slots .add .m-label {
+      display: block;
+      flex: 1;
+      font-size: 15px;
+    }
+    .slots .add .plus {
+      display: block;
+      flex-shrink: 0;
+    }
+    .grip {
+      display: block;
+      width: 40px;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--bleu-clair);
+      align-self: center;
+      flex-shrink: 0;
+    }
+    h2 {
+      font-size: 20px;
+    }
+    dialog.picking h2 {
+      font-size: 18px;
+    }
+    dialog.picking .candidates {
+      overflow-y: auto;
+      min-height: 0;
+    }
+    footer {
+      flex-direction: column;
+      align-items: stretch;
+      flex-shrink: 0;
+    }
+    footer .ask {
+      display: none;
+    }
+    footer .btn {
+      justify-content: center;
+      height: 48px;
     }
   }
   .sheet {
@@ -398,6 +606,13 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
+  }
+  .m-tag,
+  .m-actions,
+  .m-label,
+  .chevron,
+  .plus {
+    display: none;
   }
   .tag {
     align-self: flex-start;

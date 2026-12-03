@@ -60,6 +60,9 @@
     overflow: hidden;
   }
   .map {
+    /* Contains Leaflet's own z-indexes so the map never covers the fixed bars on mobile */
+    position: relative;
+    z-index: 0;
     height: 260px;
     background: var(--bleu-clair);
     display: flex;
@@ -82,5 +85,16 @@
   }
   .small {
     font-size: 13px;
+  }
+  @media (max-width: 800px) {
+    aside {
+      flex: none;
+      width: 100%;
+      max-width: none;
+      position: static;
+    }
+    .map {
+      height: 190px;
+    }
   }
 </style>
