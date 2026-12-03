@@ -120,6 +120,7 @@ http/             routes Fastify : lecture de la requête, validation Zod, tradu
 Charte ACC Bordeaux 2026 (maquettes : https://claude.ai/artifact/PE7K9GXHfRDtQ5MoYTqfQf, écrans « Backoffice mappeurs »).
 
 - Couleurs : bleu profond `#04073C`, bleu clair `#70B1DB`, blanc, voile `#EBF4FA`. Variables CSS dans `apps/web/src/app.css`. **Pas de troisième couleur ni de rouge** : les états se distinguent par le plein, le contour et le pointillé (erreur ou incomplet = contour pointillé bleu profond).
+- **Exception : les étiquettes de créneau** (`.slot-*` dans `app.css`, maquette « Proposition — couleurs des types de sortie ») : la couleur indique le jour (mercredi bleu `#1D6FB8`, samedi orange `#C04F0A`, dimanche framboise `#A02C78`), le remplissage indique la longueur (courte = fond clair, longue = fond plein). Le texte reste écrit en entier. Le pointillé n'encode plus le type : il reste pour les cases vides et les actions.
 - Police : Arimo uniquement (`@fontsource/arimo`, auto-hébergée). Titres en capitales gras, textes en bas de casse alignés à gauche.
 - Composants arrondis (boutons et champs 20 px de rayon, cartes 16 px).
 - Le logo officiel n'est pas intégré (texte « ACC BORDEAUX » en attendant).
