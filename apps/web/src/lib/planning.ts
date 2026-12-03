@@ -57,13 +57,13 @@ export function mondayOf(d: IsoDate): IsoDate {
 
 const fmt = (opts: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', ...opts });
-const long = fmt({ weekday: 'long', day: 'numeric', month: 'long' });
+const long = fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const dayMonth = fmt({ day: 'numeric', month: 'short' });
 const monthYear = fmt({ month: 'long', year: 'numeric' });
 
 const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** "Mercredi 6 janvier" */
+/** "Mercredi 6 janvier 2027" */
 export const formatLongDate = (d: IsoDate) => capitalise(long.format(parse(d)));
 
 /** "2 déc." */

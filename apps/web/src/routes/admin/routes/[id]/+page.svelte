@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { goto, invalidateAll } from '$app/navigation';
+  import Toast from '../../../../lib/Toast.svelte';
   import { resolve } from '$app/paths';
   import type { Discipline, Slot } from '@accmaps/shared';
   import {
@@ -195,7 +196,9 @@
       <RouteMetaForm bind:name bind:discipline bind:slots {nameMissing} />
     </section>
 
-    {#if errorMessage}<p class="error box" role="alert">{errorMessage}</p>{/if}
+    {#if errorMessage}
+      <Toast kind="warn" onclose={() => (errorMessage = null)}>{errorMessage}</Toast>
+    {/if}
 
     <div class="actions">
       <button
@@ -328,5 +331,73 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+  }
+
+  /* Mobile: single column, the preview right after the file card, actions in a bar fixed at the bottom */
+  @media (max-width: 800px) {
+    .layout {
+      flex-direction: column;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      gap: 12px;
+    }
+    form {
+      display: contents;
+    }
+    form > .card:nth-of-type(1) {
+      order: 1;
+    }
+    .layout > :global(aside) {
+      order: 2;
+    }
+    form > .card:nth-of-type(2) {
+      order: 3;
+    }
+    .card {
+      padding: 16px;
+    }
+    .file {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+      padding: 12px;
+    }
+    .grow {
+      min-width: 0;
+    }
+    .file :global(.btn) {
+      justify-content: center;
+    }
+    form > :global(.mismatch) {
+      order: 4;
+    }
+    .actions {
+      display: contents;
+    }
+    .actions > :global(.btn.danger) {
+      order: 5;
+      height: 48px;
+      justify-content: center;
+      font-size: 15px;
+    }
+    .right {
+      order: 6;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 16;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+      background: #fff;
+      border-top: 1px solid var(--bleu-clair);
+    }
+    .right :global(.btn) {
+      height: 48px;
+      justify-content: center;
+      font-size: 15px;
+    }
   }
 </style>

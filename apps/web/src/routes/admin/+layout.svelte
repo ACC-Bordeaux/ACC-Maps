@@ -2,8 +2,24 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
+  import logo from '../../lib/assets/logo-acc.png';
   import { authClient } from '../../lib/auth-client.js';
   let { children, data } = $props();
+
+  // Mobile: the signed-in user block hides behind the avatar of the top bar
+  let menuOpen = $state(false);
+  const initials = $derived(
+    data.user.name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w: string) => w[0]!.toUpperCase())
+      .join(''),
+  );
+  $effect(() => {
+    void page.url.pathname;
+    menuOpen = false;
+  });
 
   async function logout() {
     await authClient.signOut();
@@ -14,16 +30,19 @@
     {
       href: '/admin/planification' as const,
       label: 'Planification',
+      short: 'Planification',
       icon: 'M5.5 5h13a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3.5 10h17M8 3v4M16 3v4',
     },
     {
       href: '/admin/routes' as const,
       label: 'Parcours',
+      short: 'Parcours',
       icon: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',
     },
     {
       href: '/admin/routes/new' as const,
       label: 'Ajouter un parcours',
+      short: 'Ajouter',
       icon: 'M12 5v14M5 12h14',
     },
   ];
@@ -32,9 +51,19 @@
 <div class="shell">
   <aside>
     <div class="brand">
-      <span class="club">ACC BORDEAUX</span>
+      <img class="logo" src={logo} alt="ACC Bordeaux" width="800" height="428" />
       <span class="space">ESPACE ADMIN</span>
     </div>
+    <button
+      type="button"
+      class="avatar"
+      aria-label="Compte : {data.user.name}"
+      aria-expanded={menuOpen}
+      aria-controls="user-menu"
+      onclick={() => (menuOpen = !menuOpen)}
+    >
+      {initials}
+    </button>
     <nav aria-label="Backoffice">
       {#each items as it (it.href)}
         {@const current = page.url.pathname === it.href}
@@ -52,11 +81,12 @@
           >
             <path d={it.icon} />
           </svg>
-          {it.label}
+          <span class="lbl-full">{it.label}</span>
+          <span class="lbl-short" aria-hidden="true">{it.short}</span>
         </a>
       {/each}
     </nav>
-    <div class="user">
+    <div class="user" id="user-menu" class:open={menuOpen}>
       <span class="who">{data.user.name}</span>
       <span class="mail">{data.user.email}</span>
       <button type="button" onclick={logout}>Se déconnecter</button>
@@ -88,10 +118,13 @@
     gap: 2px;
     padding: 0 8px;
   }
-  .club {
-    font-weight: 700;
-    font-size: 20px;
-    letter-spacing: 0.5px;
+  /* Never stretched by the flex column: keep the file's own aspect ratio */
+  .logo {
+    display: block;
+    height: 44px;
+    width: auto;
+    align-self: flex-start;
+    object-fit: contain;
   }
   .space {
     font-weight: 700;
@@ -155,6 +188,10 @@
     padding: 28px 32px 40px;
     box-sizing: border-box;
   }
+  .avatar,
+  .lbl-short {
+    display: none;
+  }
   /* Desktop: fixed-height shell; the sidebar (with the signed-in user block) stays put and only the right pane scrolls */
   @media (min-width: 801px) {
     .shell {
@@ -171,12 +208,100 @@
       overscroll-behavior: contain;
     }
   }
+  /* Mobile: navy top bar (brand + avatar), tab bar fixed at the bottom */
   @media (max-width: 800px) {
+    .shell {
+      display: block;
+    }
     aside {
       max-width: none;
+      position: relative;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+    }
+    .brand {
+      flex-direction: row;
+      align-items: center;
+      gap: 10px;
+      padding: 0;
+    }
+    .logo {
+      height: 30px;
+    }
+    .avatar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      border-radius: 22px;
+      border: 0;
+      background: #fff;
+      color: var(--bleu-profond);
+      font: inherit;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .user {
+      display: none;
+      position: absolute;
+      top: calc(100% - 4px);
+      right: 12px;
+      z-index: 20;
+      margin: 0;
+      min-width: 220px;
+      background: var(--bleu-profond);
+      border: 1px solid var(--bleu-clair);
+      box-shadow: 0 8px 24px rgb(4 7 60 / 0.3);
+    }
+    .user.open {
+      display: flex;
+    }
+    nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 15;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0;
+      padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+      background: #fff;
+      border-top: 1px solid var(--bleu-clair);
+    }
+    nav a {
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      min-height: 44px;
+      padding: 6px;
+      color: var(--bleu-profond);
+      font-size: 12px;
+      text-align: center;
+    }
+    nav a.current {
+      background: none;
+    }
+    nav a.current svg {
+      stroke-width: 2.4;
+    }
+    .lbl-full {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .lbl-short {
+      display: inline;
     }
     main {
-      padding: 20px 16px 32px;
+      padding: 16px 12px calc(88px + env(safe-area-inset-bottom, 0px));
     }
   }
 </style>

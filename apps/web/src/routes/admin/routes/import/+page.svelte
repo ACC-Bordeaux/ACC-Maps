@@ -4,6 +4,7 @@
   import { DISCIPLINES, DISCIPLINE_LABELS, SLOTS, SLOT_LABELS } from '@accmaps/shared';
   import { analyseGpx, ApiRequestError, createRoute } from '../../../../lib/api.js';
   import ImportItemPreview from '../../../../lib/ImportItemPreview.svelte';
+  import SlotTag from '../../../../lib/SlotTag.svelte';
   import { formatKm } from '../../../../lib/format.js';
 
   const MAX_BYTES = 10 * 1024 * 1024;
@@ -32,12 +33,18 @@
   let ignored = $state(0);
   let saving = $state(false);
   let submitted = $state(false);
+  // Mobile: one parcours is unfolded at a time (the others show a summary)
+  let expandedKey = $state<number | null>(null);
 
   const isGpx = (f: File) => f.name.toLowerCase().endsWith('.gpx');
   const busy = $derived(saving || items.some((i) => i.status === 'analysing'));
   const toSave = $derived(items.filter((i) => i.status === 'ready' || i.status === 'error'));
   const savable = $derived(items.filter((i) => i.analysis && i.status !== 'saved'));
   const savedCount = $derived(items.filter((i) => i.status === 'saved').length);
+  /** Files that will not be imported: not .gpx, or unreadable */
+  const skipped = $derived(
+    ignored + items.filter((i) => !i.analysis && i.status === 'error').length,
+  );
 
   // The API suggests the same "next number" for every file of the batch (nothing is stored
   // until saving), so number the suggestions here, after the highest number already handed out.
@@ -76,6 +83,9 @@
     }));
     items.push(...added);
     submitted = false;
+    if (expandedKey === null || !items.some((i) => i.key === expandedKey)) {
+      expandedKey = added[0]?.key ?? null;
+    }
     // Sequential: one request at a time keeps the API responsive for other users
     for (const key of added.map((a) => a.key)) {
       const item = items.find((i) => i.key === key);
@@ -169,6 +179,23 @@
     saving = false;
   }
 
+  /** "file.gpx · 39,3 km · 270 m D+ · Lecture…" under the name of a collapsed parcours (mobile) */
+  const summaryLine = (i: Item) =>
+    [
+      i.file.name,
+      i.analysis ? formatKm(i.analysis.distanceM) : null,
+      i.analysis?.elevationGainM != null ? `${Math.round(i.analysis.elevationGainM)} m D+` : null,
+      statusLabel(i),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+  const saveHint = $derived(
+    (skipped > 0
+      ? `${skipped} fichier${skipped > 1 ? 's' : ''} ignoré${skipped > 1 ? 's' : ''} · `
+      : '') + "vérifiez les créneaux avant d'enregistrer",
+  );
+
   const statusLabel = (i: Item) =>
     i.status === 'analysing'
       ? 'Lecture…'
@@ -182,7 +209,10 @@
 <svelte:head><title>Importer des parcours · Espace admin ACC</title></svelte:head>
 
 <a class="back" href={resolve('/admin/routes')}>← Bibliothèque des parcours</a>
-<h1 class="page-title">Importer un dossier de parcours</h1>
+<h1 class="page-title">
+  <span class="d-only">Importer un dossier de parcours</span>
+  <span class="m-only">Importer des parcours</span>
+</h1>
 
 <section class="card">
   <h2>1 · Fichiers GPX</h2>
@@ -199,12 +229,27 @@
     ondrop={(e) => void onDrop(e)}
   >
     <div class="grow">
-      <strong>Glissez un dossier ou des fichiers .gpx ici</strong>
+      <strong class="d-only">Glissez un dossier ou des fichiers .gpx ici</strong>
+      <strong class="m-only">Choisissez un dossier ou plusieurs fichiers .gpx</strong>
       <span class="muted">
         Les sous-dossiers sont parcourus, les autres fichiers ignorés (10 Mo maximum par fichier).
       </span>
     </div>
-    <label class="btn ghost">
+    <label class="btn ghost pick-dir">
+      <svg
+        class="m-only"
+        viewBox="0 0 24 24"
+        width="20"
+        height="20"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
+      </svg>
       Choisir un dossier
       <input
         class="sr-only"
@@ -217,7 +262,22 @@
         }}
       />
     </label>
-    <label class="btn ghost">
+    <label class="btn ghost pick-files">
+      <svg
+        class="m-only"
+        viewBox="0 0 24 24"
+        width="20"
+        height="20"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z" />
+        <path d="M14 3v5h5M12 17v-6M9 14l3 3 3-3" />
+      </svg>
       Choisir des fichiers
       <input
         class="sr-only"
@@ -231,6 +291,10 @@
         }}
       />
     </label>
+    <span class="muted m-only ios">
+      Sur iPhone, le choix d'un dossier n'est pas proposé : sélectionnez plusieurs fichiers dans
+      l'app Fichiers.
+    </span>
   </div>
   {#if ignored > 0}
     <p class="muted">
@@ -244,7 +308,9 @@
     <h2>2 · Vérifier les infos ({items.length})</h2>
     <p class="muted">
       Nom, pratique et créneaux sont pré-remplis d'après le fichier (nom, distance) : corrigez ce
-      qui doit l'être avant d'enregistrer.
+      qui doit l'être avant d'enregistrer.<span class="m-only touch">
+        Touchez un parcours pour corriger.
+      </span>
     </p>
     <ul class="items">
       {#each items as item (item.key)}
@@ -253,7 +319,40 @@
           class="item"
           class:failed={item.status === 'error'}
           class:done={item.status === 'saved'}
+          class:collapsed={expandedKey !== item.key}
         >
+          <!-- Mobile summary: tap to unfold the fields below -->
+          <button
+            type="button"
+            class="summary m-only"
+            aria-expanded={expandedKey === item.key}
+            aria-controls="fields-{item.key}"
+            onclick={() => (expandedKey = expandedKey === item.key ? null : item.key)}
+          >
+            <span class="summary-text">
+              <strong>{item.analysis ? item.name : item.file.name.replace(/\.gpx$/i, '')}</strong>
+              <span class="muted file-line">{summaryLine(item)}</span>
+              {#if item.analysis && item.status !== 'saved'}
+                <span class="summary-tags">
+                  {#each SLOTS.filter((s) => item.slots.includes(s)) as s (s)}<SlotTag
+                      slot={s}
+                    />{/each}
+                </span>
+              {/if}
+            </span>
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d={expandedKey === item.key ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} />
+            </svg>
+          </button>
           <div class="head">
             <span class="file">{item.file.name}</span>
             {#if item.analysis}
@@ -290,7 +389,7 @@
             <p class="warning" role="alert"><span aria-hidden="true">⚠</span> {item.error}</p>
           {:else if item.error}<p class="error" role="alert">{item.error}</p>{/if}
           {#if item.analysis && item.status !== 'saved'}
-            <div class="fields">
+            <div class="fields" id="fields-{item.key}">
               <input
                 bind:value={item.name}
                 maxlength="120"
@@ -310,7 +409,7 @@
               </select>
               <div class="slots" role="group" aria-label="Créneaux de {item.file.name}">
                 {#each SLOTS as s (s)}
-                  <label class="chip" class:on={item.slots.includes(s)}>
+                  <label class="chip slot slot-{s}" class:on={item.slots.includes(s)}>
                     <input
                       type="checkbox"
                       checked={item.slots.includes(s)}
@@ -323,10 +422,32 @@
               </div>
             </div>
           {/if}
-          <div id="preview-{item.key}">
+          <div id="preview-{item.key}" class="preview">
             {#if item.open && item.analysis}
               <ImportItemPreview analysis={item.analysis} fileName={item.file.name} />
             {/if}
+          </div>
+          <div class="m-actions">
+            {#if item.analysis}
+              <button
+                class="btn ghost"
+                type="button"
+                aria-expanded={item.open}
+                aria-controls="preview-{item.key}"
+                onclick={() => (item.open = !item.open)}
+              >
+                {item.open ? "Masquer l'aperçu" : 'Aperçu'}
+              </button>
+            {/if}
+            <button
+              class="btn danger"
+              type="button"
+              disabled={saving && item.status !== 'error'}
+              onclick={() => remove(item.key)}
+              aria-label="Retirer {item.file.name} de la liste"
+            >
+              Retirer
+            </button>
           </div>
         </li>
       {/each}
@@ -341,12 +462,18 @@
     <button class="btn" type="button" disabled={busy || toSave.length === 0} onclick={saveAll}>
       {saving ? 'Enregistrement…' : `Enregistrer ${savable.length} parcours`}
     </button>
+    <span class="muted m-only hint">{saveHint}</span>
   </div>
 {/if}
 
 <style>
   .card {
     margin-bottom: 16px;
+  }
+  .m-only,
+  .m-actions,
+  .summary {
+    display: none;
   }
   .drop {
     display: flex;
@@ -480,5 +607,190 @@
     justify-content: flex-end;
     gap: 8px;
     padding: 6px 0;
+  }
+
+  /* Mobile: stacked pick buttons, parcours that unfold one at a time, save bar fixed at the bottom */
+  @media (max-width: 800px) {
+    .d-only {
+      display: none;
+    }
+    .touch {
+      margin-left: 0.3em;
+    }
+    .m-only {
+      display: inline;
+    }
+    .card {
+      margin-bottom: 12px;
+    }
+    .drop {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
+    .grow {
+      min-width: 0;
+    }
+    .drop .btn {
+      height: 48px;
+      justify-content: center;
+      font-size: 15px;
+    }
+    .pick-files {
+      order: 1;
+      background: var(--bleu-profond);
+      color: #fff;
+      border-color: var(--bleu-profond);
+    }
+    .pick-dir {
+      order: 2;
+      border-color: var(--bleu-profond);
+    }
+    .ios {
+      order: 3;
+    }
+    svg.m-only {
+      display: block;
+    }
+    .items {
+      gap: 8px;
+    }
+    .item {
+      padding: 0;
+      gap: 0;
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .item:not(.collapsed) {
+      border: 2px solid var(--bleu-profond);
+    }
+    .item.failed {
+      border: 1.5px dashed var(--bleu-profond);
+    }
+    .summary {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      min-height: 56px;
+      padding: 10px 12px;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    .summary-text {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .summary-text strong {
+      font-size: 15px;
+    }
+    .file-line {
+      overflow-wrap: anywhere;
+    }
+    .summary-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .head {
+      display: none;
+    }
+    .item > p {
+      margin: 0 12px 8px;
+    }
+    .fields {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      padding: 4px 12px 0;
+      gap: 12px;
+    }
+    .fields input:not([type='checkbox']),
+    select {
+      flex: none;
+      width: 100%;
+      font-size: 16px;
+    }
+    .slots {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .chip {
+      gap: 6px;
+      padding: 0 10px;
+      white-space: nowrap;
+    }
+    .chip.slot {
+      border-color: var(--slot-border);
+    }
+    .chip.slot.on {
+      background: var(--slot-bg);
+      color: var(--slot-fg);
+      border-color: var(--slot-border);
+      border-width: 1.5px;
+      padding: 0 10px;
+    }
+    .items {
+      margin-bottom: 32px;
+    }
+    .preview {
+      padding: 0 12px;
+    }
+    .m-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      padding: 12px 12px 14px;
+    }
+    .m-actions:has(> :only-child) {
+      grid-template-columns: 1fr;
+    }
+    .m-actions .btn {
+      justify-content: center;
+    }
+    .item.collapsed .fields,
+    .item.collapsed .preview,
+    .item.collapsed .m-actions {
+      display: none;
+    }
+    .item:not(.collapsed) .m-actions {
+      display: grid;
+    }
+    /* Items without an analysis (unreadable file) have nothing to unfold: keep the actions visible */
+    .item.failed.collapsed .m-actions:has(> :only-child) {
+      display: grid;
+    }
+    .actions {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 16;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      gap: 6px;
+      padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+      background: #fff;
+      border-top: 1px solid var(--bleu-clair);
+    }
+    .actions .btn {
+      height: 48px;
+      justify-content: center;
+      font-size: 15px;
+    }
+    .actions .muted {
+      text-align: center;
+    }
+    .hint {
+      display: block;
+    }
   }
 </style>

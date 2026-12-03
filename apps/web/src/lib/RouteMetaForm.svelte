@@ -43,7 +43,7 @@
 
   <fieldset class="choices">
     <legend>Pratique</legend>
-    <div class="row">
+    <div class="row disciplines">
       {#each DISCIPLINES as d (d)}
         <label
           class="chip"
@@ -74,7 +74,7 @@
     </legend>
     <div class="row">
       {#each SLOTS as c (c)}
-        <label class="chip" class:on={slots.includes(c)}>
+        <label class="chip slot slot-{c}" class:on={slots.includes(c)}>
           <input type="checkbox" value={c} bind:group={slots} />
           {SLOT_LABELS[c]}{#if suggested.includes(c)}<span class="sr-only"> (suggéré)</span>{/if}
         </label>
@@ -159,5 +159,43 @@
   .chip:has(:focus-visible) {
     outline: 3px solid var(--bleu-clair);
     outline-offset: 2px;
+  }
+  /* Mobile: Pratique on three columns, slots on two; the slot chips keep their colour code */
+  @media (max-width: 800px) {
+    .row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .row.disciplines {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .chip {
+      min-height: 44px;
+      justify-content: center;
+    }
+    .row:not(.disciplines) .chip {
+      justify-content: flex-start;
+    }
+    .chip.slot::before {
+      content: '';
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--slot-border);
+      flex-shrink: 0;
+    }
+    .chip.slot.on {
+      background: var(--slot-bg);
+      color: var(--slot-fg);
+      border-color: var(--slot-border);
+      border-width: 1.5px;
+      padding: 0 14px;
+    }
+    .chip.slot.on::before {
+      display: none;
+    }
+    input#name {
+      font-size: 16px;
+    }
   }
 </style>

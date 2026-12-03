@@ -23,12 +23,12 @@ export const SLOTS = [
 ] as const;
 export type Slot = (typeof SLOTS)[number];
 export const SLOT_LABELS: Record<Slot, string> = {
-  wed_short: 'Mer. courte',
-  wed_long: 'Mer. longue',
-  sat_short: 'Sam. courte',
-  sat_long: 'Sam. longue',
-  sun_short: 'Dim. courte',
-  sun_long: 'Dim. longue',
+  wed_short: 'Mer. court',
+  wed_long: 'Mer. long',
+  sat_short: 'Sam. court',
+  sat_long: 'Sam. long',
+  sun_short: 'Dim. court',
+  sun_long: 'Dim. long',
 };
 
 export const RELIEFS = ['flat', 'hilly', 'mountainous'] as const;
@@ -119,4 +119,5 @@ export interface ApiError {
   code?: string;
   /** Set on a duplicate: the route already in the library with this file */
   existingId?: number;
+  existingName?: string;
 }

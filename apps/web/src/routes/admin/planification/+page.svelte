@@ -30,6 +30,7 @@
     setGroupRideRoute,
   } from '../../../lib/api.js';
   import { formatKm, formatMeters } from '../../../lib/format.js';
+  import Toast from '../../../lib/Toast.svelte';
   import ConfirmDialog from '../../../lib/ConfirmDialog.svelte';
   import GroupRidePanel from '../../../lib/GroupRidePanel.svelte';
   import {
@@ -44,7 +45,7 @@
   } from '../../../lib/planning.js';
 
   const WEEKS = 4;
-  const LENGTH_LABELS = { short: 'Courte', long: 'Longue' } as const;
+  const LENGTH_LABELS = { short: 'Court', long: 'Long' } as const;
 
   // One calendar per discipline (road, gravel, mtb)
   let discipline = $state<Discipline>('road');
@@ -57,18 +58,20 @@
   let actionError = $state<string | null>(null);
   let busy = $state(false);
   let confirmAutofill = $state(false);
-  // "Compléter jusqu'au": extends (or shortens) the filled period to a date of the mapper's choice
-  let useEndDate = $state(false);
+  // "Compléter jusqu'au": always editable, starts at the end of the displayed period and can be moved to extend (or shorten) the filled period
   let endDate = $state('');
   let preview = $state<AutofillPreview | null>(null);
   let previewError = $state<string | null>(null);
   let confirmClear = $state(false);
-  // "Vider jusqu'au": extends (or shortens) the emptied period to a date of the mapper's choice
-  let clearUseEnd = $state(false);
+  // "Vider jusqu'au": always editable, starts at the end of the displayed period
   let clearEnd = $state('');
+  // the red "Vider la période" button stays disabled until this box is ticked
+  let clearSure = $state(false);
   let clearCount = $state<number | null>(null);
   let clearCountError = $state<string | null>(null);
   let autofillResult = $state<string | null>(null);
+  // green check when the action did what was asked, orange warning when nothing (or not all) was done
+  let resultOk = $state(false);
   let selected = $state<{ date: IsoDate; day: GroupRideDay } | null>(null);
 
   const weeks = $derived(
@@ -87,11 +90,8 @@
   const from = $derived(start);
   const to = $derived(addDays(start, WEEKS * 7 - 1));
   const todayDate = $derived(today());
-  const windowSlots = $derived(
-    groupRides.filter((o) => o.date >= todayDate).reduce((n, o) => n + o.routes.length, 0),
-  );
   /** Last day of the automatic fill: the end of the displayed period unless a date was chosen. */
-  const autofillTo = $derived(useEndDate && endDate ? endDate : to);
+  const autofillTo = $derived(endDate || to);
   const MAX_FILL_DAYS = 399; // the API refuses longer periods
   function endDateError(date: string): string | null {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return 'Choisissez une date de fin.';
@@ -100,10 +100,10 @@
     if (date > addDays(from, MAX_FILL_DAYS)) return 'La période est limitée à environ 13 mois.';
     return null;
   }
-  const autofillRangeError = $derived(useEndDate ? endDateError(endDate) : null);
+  const autofillRangeError = $derived(endDateError(endDate));
   /** Last day of the emptying: the end of the displayed period unless a date was chosen. */
-  const clearTo = $derived(clearUseEnd && clearEnd ? clearEnd : to);
-  const clearRangeError = $derived(clearUseEnd ? endDateError(clearEnd) : null);
+  const clearTo = $derived(clearEnd || to);
+  const clearRangeError = $derived(endDateError(clearEnd));
   const byDate = $derived(new Map(groupRides.map((o) => [o.date, o])));
 
   const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -189,6 +189,7 @@
     confirmAutofill = false;
     if (!ok) return;
     const slotsLabel = (n: number) => `${n} créneau${n > 1 ? 'x' : ''}`;
+    resultOk = filled > 0 && unfilled === 0;
     autofillResult =
       filled === 0
         ? 'Aucun créneau rempli : rien à compléter, ou aucun parcours adapté.'
@@ -227,6 +228,7 @@
     });
     confirmClear = false;
     if (ok) {
+      resultOk = removed > 0;
       autofillResult =
         removed === 0
           ? 'Rien à vider.'
@@ -263,10 +265,8 @@
 
 <header class="head">
   <div>
-    <span class="kicker">
-      {formatPeriod(from, to)} · sorties du mercredi, du samedi et du dimanche
-    </span>
     <h1>Planification</h1>
+    <span class="kicker">{formatPeriod(from, to)}</span>
   </div>
   <div class="tabs" role="group" aria-label="Pratique">
     {#each DISCIPLINES as d (d)}
@@ -303,7 +303,6 @@
     onclick={() => {
       autofillResult = null;
       actionError = null;
-      useEndDate = false;
       endDate = to;
       confirmAutofill = true;
     }}
@@ -313,12 +312,11 @@
   <button
     type="button"
     class="btn danger"
-    disabled={busy || !loaded || windowSlots === 0}
     onclick={() => {
       autofillResult = null;
       actionError = null;
-      clearUseEnd = false;
       clearEnd = to;
+      clearSure = false;
       confirmClear = true;
     }}
   >
@@ -326,60 +324,70 @@
   </button>
 </div>
 
-<!-- Floating, so that showing or hiding a message never moves the calendar -->
+<!-- Floating at the top, so that showing or hiding a message never moves the calendar -->
 {#if autofillResult}
-  <p class="toast" role="status">
-    {autofillResult}
-    <button type="button" class="link" onclick={() => (autofillResult = null)}>Fermer</button>
-  </p>
+  {#key autofillResult}
+    <Toast kind={resultOk ? 'ok' : 'warn'} onclose={() => (autofillResult = null)}>
+      {autofillResult}
+    </Toast>
+  {/key}
 {:else if actionError && !selected}
-  <p class="toast" role="alert">
-    {actionError}
-    <button type="button" class="link" onclick={() => (actionError = null)}>Fermer</button>
-  </p>
+  {#key actionError}
+    <Toast kind="warn" onclose={() => (actionError = null)}>{actionError}</Toast>
+  {/key}
 {/if}
 
 <ConfirmDialog
   bind:open={confirmClear}
   title="Vider la planification ?"
   confirmLabel="Vider la période"
-  confirmDisabled={clearRangeError !== null || clearCount === null}
+  confirmDisabled={clearRangeError !== null || !clearCount || !clearSure}
+  danger
   {busy}
   onconfirm={clearPeriod}
 >
   <p>
-    Les parcours programmés sur la période {formatPeriod(from, clearTo)} ({DISCIPLINE_LABELS[
-      discipline
-    ]}) vont être retirés de la planification.
+    Les parcours programmés sur la période <strong>{formatPeriod(from, clearTo)}</strong>
+    ({DISCIPLINE_LABELS[discipline]}) vont être retirés de la planification.
   </p>
   <div class="until">
-    <label class="until-check">
-      <input type="checkbox" bind:checked={clearUseEnd} />
-      Vider jusqu'au
-    </label>
+    <label class="until-check" for="clear-end">Vider jusqu'au</label>
     <input
+      id="clear-end"
       type="date"
       class="until-date"
       bind:value={clearEnd}
-      disabled={!clearUseEnd}
       min={todayDate}
       max={addDays(from, MAX_FILL_DAYS)}
-      aria-label="Date de fin du vidage"
     />
   </div>
   {#if clearRangeError}<p class="error" role="alert">{clearRangeError}</p>{/if}
   {#if clearCountError}
     <p class="error" role="alert">{clearCountError}</p>
+  {:else if clearCount === 0}
+    <p class="info">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" fill="#04073c" />
+        <path d="M12 11v6" stroke="#fff" stroke-width="2.2" stroke-linecap="round" />
+        <circle cx="12" cy="7.5" r="1.3" fill="#fff" />
+      </svg>
+      Aucun parcours planifié sur la période sélectionnée.
+    </p>
   {:else if clearCount !== null}
-    <p>
-      <strong>{clearCount} parcours seront retirés.</strong>
-      Cette action est définitive : il faudra les reprogrammer à la main ou avec « Compléter automatiquement
-      ».
+    <p class="warning">
+      {clearCount} parcours seront retirés. Cette action est définitive : il faudra les reprogrammer à
+      la main ou avec « Compléter automatiquement ».
     </p>
   {:else if !clearRangeError}
     <p class="muted" aria-live="polite">Calcul du nombre de parcours…</p>
   {/if}
   <p>Les sorties passées ne sont pas modifiées.</p>
+  {#if clearCount}
+    <label class="sure">
+      <input type="checkbox" bind:checked={clearSure} />
+      Je suis sûr de vouloir vider toute la période sélectionnée
+    </label>
+  {/if}
 </ConfirmDialog>
 
 <ConfirmDialog
@@ -397,18 +405,14 @@
     puis ceux programmés le plus anciennement.
   </p>
   <div class="until">
-    <label class="until-check">
-      <input type="checkbox" bind:checked={useEndDate} />
-      Compléter jusqu'au
-    </label>
+    <label class="until-check" for="autofill-end">Compléter jusqu'au</label>
     <input
+      id="autofill-end"
       type="date"
       class="until-date"
       bind:value={endDate}
-      disabled={!useEndDate}
       min={todayDate}
       max={addDays(from, MAX_FILL_DAYS)}
-      aria-label="Date de fin du remplissage"
     />
   </div>
   {#if autofillRangeError}<p class="error" role="alert">{autofillRangeError}</p>{/if}
@@ -537,13 +541,15 @@
     margin-bottom: 16px;
   }
   .kicker {
+    display: block;
+    margin-top: 6px;
     font-weight: 700;
     font-size: 13px;
     letter-spacing: 1.5px;
     text-transform: uppercase;
   }
   h1 {
-    margin: 4px 0 0;
+    margin: 0;
     font-size: 32px;
     text-transform: uppercase;
     line-height: 1.1;
@@ -600,10 +606,43 @@
     font-weight: 700;
     cursor: pointer;
   }
-  .until-check input {
+  .sure {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    margin-top: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .sure input {
+    flex-shrink: 0;
     width: 20px;
     height: 20px;
     accent-color: var(--bleu-profond);
+  }
+  .info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 2px solid var(--bleu-clair);
+    background: var(--voile);
+    font-weight: 700;
+  }
+  .info svg {
+    flex-shrink: 0;
+  }
+  .warning {
+    margin: 0;
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 2px solid #c04f0a;
+    background: #fdf0e6;
+    color: #7a3106;
+    font-weight: 700;
   }
   .until-date {
     min-height: 44px;
@@ -652,33 +691,6 @@
   .preview tr.repeat td:last-child {
     border: 1.5px dashed var(--bleu-profond);
     border-radius: 8px;
-  }
-  .toast {
-    position: fixed;
-    left: 50%;
-    bottom: 24px;
-    transform: translateX(-50%);
-    z-index: 10;
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    max-width: min(640px, calc(100vw - 32px));
-    margin: 0;
-    padding: 12px 16px;
-    border-radius: 16px;
-    background: #fff;
-    border: 2px dashed var(--bleu-profond);
-    font-weight: 700;
-  }
-  .toast .link {
-    flex-shrink: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-decoration: underline;
-    cursor: pointer;
-    min-height: 44px;
   }
   .calendar {
     background: #fff;
@@ -780,6 +792,50 @@
   }
   /* Mobile: one card per week, the two rides stacked, each labelled with its day */
   @media (max-width: 800px) {
+    .until {
+      flex-wrap: nowrap;
+    }
+    .until-check {
+      flex-shrink: 0;
+    }
+    .until-date {
+      flex: 1;
+      min-width: 0;
+      width: auto;
+      box-sizing: border-box;
+    }
+    .head {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+    }
+    h1 {
+      font-size: 26px;
+    }
+    .kicker {
+      font-size: 12px;
+    }
+    .tabs {
+      justify-content: stretch;
+    }
+    .tab {
+      flex: 1;
+      padding: 0 8px;
+    }
+    /* Avant / Aujourd'hui / Après on one row, the two bulk actions below */
+    .pager {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin-bottom: 16px;
+    }
+    .pager .btn {
+      justify-content: center;
+      padding: 0 8px;
+      font-size: 13px;
+    }
+    .pager .btn:nth-child(n + 4) {
+      grid-column: span 3;
+    }
     .cols {
       display: none;
     }
