@@ -2,6 +2,11 @@ import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import type {
   ApiError,
+  AutofillGroupRidesBody,
+  AutofillGroupRidesResult,
+  AutofillPreview,
+  ClearGroupRidesBody,
+  ClearGroupRidesResult,
   Discipline,
   GpxAnalysis,
   IsoDate,
@@ -101,3 +106,25 @@ export const setGroupRideRoute = (
 
 export const clearGroupRideSlot = (discipline: Discipline, date: IsoDate, slot: Slot) =>
   request<null>(`/api/admin/group-rides/${discipline}/${date}/slots/${slot}`, { method: 'DELETE' });
+
+/** Fills the empty slots of a period with the least recently scheduled suitable routes. */
+export const autofillGroupRides = (discipline: Discipline, from: IsoDate, to: IsoDate) =>
+  request<AutofillGroupRidesResult>('/api/admin/group-rides/autofill', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ discipline, from, to } satisfies AutofillGroupRidesBody),
+  });
+
+/** Empties a period of a calendar (today onwards; past group rides are kept). */
+export const clearGroupRides = (discipline: Discipline, from: IsoDate, to: IsoDate) =>
+  request<ClearGroupRidesResult>('/api/admin/group-rides/clear', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ discipline, from, to } satisfies ClearGroupRidesBody),
+  });
+
+/** Routes available and empty slots per slot type for an autofill of the period. */
+export const getAutofillPreview = (discipline: Discipline, from: IsoDate, to: IsoDate) =>
+  request<AutofillPreview>(
+    `/api/admin/group-rides/autofill-preview?discipline=${discipline}&from=${from}&to=${to}`,
+  );

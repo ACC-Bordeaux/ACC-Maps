@@ -12,6 +12,7 @@
     confirmLabel,
     busyLabel = 'Veuillez patienter…',
     busy = false,
+    confirmDisabled = false,
     onconfirm,
     children,
   }: {
@@ -20,6 +21,8 @@
     confirmLabel: string;
     busyLabel?: string;
     busy?: boolean;
+    /** Disables the confirm button (a form in the dialog is not valid yet) */
+    confirmDisabled?: boolean;
     onconfirm: () => void;
     children: Snippet;
   } = $props();
@@ -54,7 +57,7 @@
       <button type="button" class="btn ghost" onclick={() => (open = false)} disabled={busy}>
         Annuler
       </button>
-      <button type="button" class="btn" onclick={onconfirm} disabled={busy}>
+      <button type="button" class="btn" onclick={onconfirm} disabled={busy || confirmDisabled}>
         {busy ? busyLabel : confirmLabel}
       </button>
     </div>
@@ -66,7 +69,7 @@
     border: 2px solid var(--bleu-profond);
     border-radius: 16px;
     padding: 0;
-    width: min(460px, calc(100vw - 32px));
+    width: min(580px, calc(100vw - 32px));
     color: var(--bleu-profond);
     background: #fff;
     overscroll-behavior: contain;
