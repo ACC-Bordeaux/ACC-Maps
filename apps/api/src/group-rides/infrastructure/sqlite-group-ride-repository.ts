@@ -15,7 +15,12 @@ import {
   type Row as RouteRow,
 } from '../../routes/infrastructure/sqlite-route-repository.js';
 import type { AutofillCandidate } from '../domain/autofill.js';
-import type { GroupRideRepository, SlotAssignment } from '../application/ports.js';
+import type {
+  GroupRideRepository,
+  RemovedSlot,
+  SlotAssignment,
+  UpcomingRoute,
+} from '../application/ports.js';
 
 interface GroupRideRow {
   id: number;
@@ -113,6 +118,46 @@ export class SqliteGroupRideRepository implements GroupRideRepository {
       this.db
         .prepare('DELETE FROM group_rides WHERE discipline = ? AND date >= ? AND date <= ?')
         .run(discipline, from, to);
+      return removed;
+    })();
+  }
+
+  upcomingRoutes(today: IsoDate): UpcomingRoute[] {
+    return this.db
+      .prepare(
+        `SELECT DISTINCT r.id AS routeId, r.name, r.file_key AS fileKey
+         FROM group_ride_routes orr
+         JOIN group_rides o ON o.id = orr.group_ride_id
+         JOIN routes r ON r.id = orr.route_id
+         WHERE o.date >= ?
+         ORDER BY r.id`,
+      )
+      .all(today) as UpcomingRoute[];
+  }
+
+  removeRouteFromUpcoming(routeId: number, today: IsoDate): RemovedSlot[] {
+    return this.db.transaction(() => {
+      const removed = this.db
+        .prepare(
+          `SELECT o.discipline, o.date, orr.slot
+           FROM group_ride_routes orr JOIN group_rides o ON o.id = orr.group_ride_id
+           WHERE orr.route_id = ? AND o.date >= ?
+           ORDER BY o.date, orr.slot`,
+        )
+        .all(routeId, today) as RemovedSlot[];
+      this.db
+        .prepare(
+          `DELETE FROM group_ride_routes
+           WHERE route_id = ? AND group_ride_id IN (SELECT id FROM group_rides WHERE date >= ?)`,
+        )
+        .run(routeId, today);
+      // A group ride without any route left disappears, as when a slot is emptied by hand
+      this.db
+        .prepare(
+          `DELETE FROM group_rides
+           WHERE date >= ? AND NOT EXISTS (SELECT 1 FROM group_ride_routes WHERE group_ride_id = group_rides.id)`,
+        )
+        .run(today);
       return removed;
     })();
   }

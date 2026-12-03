@@ -1,6 +1,7 @@
 import { loadConfig } from './config.js';
 import { APP_MIGRATIONS_DIR, AUTH_MIGRATIONS_DIR, migrate, openDb } from './db.js';
-import { buildApp } from './app.js';
+import { buildApp, buildGpxCheck } from './app.js';
+import { scheduleGpxCheck } from './group-rides/infrastructure/gpx-check-job.js';
 import { ensureSuperAdmin } from './auth/bootstrap.js';
 
 const config = loadConfig();
@@ -20,8 +21,19 @@ const superAdmin = await ensureSuperAdmin(config, authDb);
 if (superAdmin === 'created')
   app.log.info({ email: config.SUPERADMIN_EMAIL }, 'super admin created');
 
+// Safeguard: a route scheduled for a coming group ride must still have its GPX file
+const stopGpxCheck =
+  config.GPX_CHECK_CRON === 'off'
+    ? () => undefined
+    : scheduleGpxCheck({
+        expression: config.GPX_CHECK_CRON,
+        check: buildGpxCheck(config, db, app.log),
+        log: app.log,
+      });
+
 const shutdown = async (signal: string) => {
   app.log.info({ signal }, 'shutting down');
+  stopGpxCheck();
   await app.close();
   db.close();
   authDb.close();

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Discipline } from '@accmaps/shared';
@@ -47,6 +47,8 @@ function fakeRepo(routes: Record<number, Discipline>) {
     routeUsage: () => [],
     autofillCandidates: () => [],
     clearRange: () => 0,
+    upcomingRoutes: () => [],
+    removeRouteFromUpcoming: () => [],
     routeDiscipline: (id) => routes[id],
   };
   return { repo, written };
@@ -225,7 +227,7 @@ describe('group rides API', () => {
           }>;
         }
       ).groupRides;
-    return { app: t.app, api, create, put, list };
+    return { app: t.app, api, create, put, list, dir: t.dir };
   }
 
   it('requires a session', async () => {
@@ -342,6 +344,17 @@ describe('group rides API', () => {
     expect((await clear({ discipline: 'road', from: '2027-02-01', to: 'bad' })).statusCode).toBe(
       400,
     );
+  });
+
+  it('the planning does not need the GPX files: a route whose file is gone is still listed', async () => {
+    const { create, put, list, api, dir } = await setup();
+    const a = await create('Parcours A', 0);
+    await put('wed_short', a, '2027-01-06');
+    for (const f of readdirSync(dir)) rmSync(join(dir, f));
+    expect((await list('2027-01-01', '2027-01-31'))[0]!.routes[0]!.route.id).toBe(a);
+    expect((await api('/api/admin/group-rides/route-usage')).statusCode).toBe(200);
+    // still protected against deletion while scheduled
+    expect((await api({ method: 'DELETE', url: `/api/admin/routes/${a}` })).statusCode).toBe(409);
   });
 
   it('keeps one calendar per discipline', async () => {
