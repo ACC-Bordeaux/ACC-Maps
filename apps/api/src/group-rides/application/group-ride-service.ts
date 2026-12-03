@@ -1,9 +1,14 @@
+import { SLOTS } from '@accmaps/shared';
 import type {
+  AutofillGroupRidesResult,
+  AutofillPreview,
+  ClearGroupRidesResult,
   Discipline,
   DuplicateGroupRidesBody,
   DuplicateGroupRidesResult,
   IsoDate,
   GroupRide,
+  GroupRideDay,
   RouteUsage,
   Slot,
 } from '@accmaps/shared';
@@ -14,7 +19,14 @@ import {
   PastGroupRideError,
   RouteDisciplineMismatchError,
 } from '../domain/errors.js';
-import { addDays, daysBetween, isValidDate, groupRideDayFor } from '../domain/group-ride.js';
+import { emptySlots, planAutofill } from '../domain/autofill.js';
+import {
+  addDays,
+  daysBetween,
+  isValidDate,
+  groupRideDayFor,
+  groupRideDayOf,
+} from '../domain/group-ride.js';
 import type { GroupRideRepository, SlotAssignment } from './ports.js';
 
 export interface GroupRideService {
@@ -26,6 +38,15 @@ export interface GroupRideService {
   clearSlot(discipline: Discipline, date: IsoDate, slot: Slot): void;
   /** Copies a date range of a calendar elsewhere, keeping weekdays (a season to the next, or date to date). */
   duplicate(body: DuplicateGroupRidesBody): DuplicateGroupRidesResult;
+  /**
+   * Fills the empty slots of a window (today onwards) with the routes that suit them, rotating
+   * through the library. Slots already filled are never touched.
+   */
+  autofill(discipline: Discipline, from: IsoDate, to: IsoDate): AutofillGroupRidesResult;
+  /** Routes available and empty slots per slot type for an autofill of the period (nothing is written). */
+  autofillPreview(discipline: Discipline, from: IsoDate, to: IsoDate): AutofillPreview;
+  /** Empties a period of the calendar, from today onwards: past group rides are kept. */
+  clearPeriod(discipline: Discipline, from: IsoDate, to: IsoDate): ClearGroupRidesResult;
   routeUsage(): RouteUsage[];
 }
 
@@ -49,6 +70,22 @@ export function createGroupRideService(deps: {
   const assertNotPast = (date: IsoDate) => {
     if (date < today()) throw new PastGroupRideError();
   };
+  /** Empty slots of the period from today on, and the `date|routeId` pairs already scheduled there. */
+  function emptyIn(discipline: Discipline, from: IsoDate, to: IsoDate) {
+    checkRange(from, to);
+    // Past group rides are read-only: start no earlier than today
+    const start = from < today() ? today() : from;
+    const dates: { date: IsoDate; day: GroupRideDay }[] = [];
+    for (let d = start; d <= to; d = addDays(d, 1)) {
+      const day = groupRideDayOf(d);
+      if (day) dates.push({ date: d, day });
+    }
+    const existing = repo.list(discipline, start, to);
+    const taken = new Set(existing.flatMap((o) => o.routes.map((r) => `${o.date}|${r.slot}`)));
+    const busy = new Set(existing.flatMap((o) => o.routes.map((r) => `${o.date}|${r.route.id}`)));
+    return { slots: emptySlots(dates, taken), busy };
+  }
+
   return {
     list(discipline, from, to) {
       checkRange(from, to);
@@ -95,6 +132,33 @@ export function createGroupRideService(deps: {
       return repo.writeAll(discipline, items, onConflict);
     },
 
-    routeUsage: () => repo.routeUsage(),
+    autofill(discipline, from, to) {
+      const { slots, busy } = emptyIn(discipline, from, to);
+      const plan = planAutofill(slots, repo.autofillCandidates(discipline), busy);
+      // 'skip' keeps the guarantee that nothing already scheduled is overwritten
+      if (plan.length > 0) repo.writeAll(discipline, plan, 'skip');
+      return { filled: plan.length, unfilled: slots.length - plan.length };
+    },
+
+    autofillPreview(discipline, from, to) {
+      const { slots } = emptyIn(discipline, from, to);
+      const candidates = repo.autofillCandidates(discipline);
+      return {
+        slots: SLOTS.map((slot) => ({
+          slot,
+          routes: candidates.filter((c) => c.slots.includes(slot)).length,
+          empty: slots.filter((s) => s.slot === slot).length,
+        })),
+      };
+    },
+
+    clearPeriod(discipline, from, to) {
+      checkRange(from, to);
+      const start = from < today() ? today() : from;
+      if (start > to) return { removed: 0 };
+      return { removed: repo.clearRange(discipline, start, to) };
+    },
+
+    routeUsage: () => repo.routeUsage(today()),
   };
 }

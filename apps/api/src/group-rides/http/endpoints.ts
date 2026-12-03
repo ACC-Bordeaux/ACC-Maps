@@ -19,6 +19,8 @@ const slotParams = z.object({
   slot: z.enum(SLOTS),
 });
 const bodySchema = z.object({ routeId: z.number().int().positive() });
+const autofillSchema = z.object({ discipline: z.enum(DISCIPLINES), from: isoDate, to: isoDate });
+const clearSchema = autofillSchema;
 const duplicateSchema = z.object({
   discipline: z.enum(DISCIPLINES),
   from: isoDate,
@@ -65,6 +67,27 @@ export async function groupRideEndpoints(
 
   /** Last scheduled date of each route, to suggest the least recently ridden. */
   app.get('/api/admin/group-rides/route-usage', async () => ({ usage: service.routeUsage() }));
+
+  /** Routes available and empty slots per slot type, to preview an autofill. */
+  app.get('/api/admin/group-rides/autofill-preview', async (req) => {
+    const q = rangeSchema.safeParse(req.query);
+    if (!q.success) throw new InvalidGroupRideError('Pratique ou période invalide.');
+    return service.autofillPreview(q.data.discipline, q.data.from, q.data.to);
+  });
+
+  /** Fills the empty slots of a period with the least recently scheduled routes that suit them. */
+  app.post('/api/admin/group-rides/autofill', async (req) => {
+    const body = autofillSchema.safeParse(req.body);
+    if (!body.success) throw new InvalidGroupRideError('Demande de remplissage invalide.');
+    return service.autofill(body.data.discipline, body.data.from, body.data.to);
+  });
+
+  /** Empties the group rides of a period (today onwards; past ones are read-only and kept). */
+  app.post('/api/admin/group-rides/clear', async (req) => {
+    const body = clearSchema.safeParse(req.body);
+    if (!body.success) throw new InvalidGroupRideError('Demande de vidage invalide.');
+    return service.clearPeriod(body.data.discipline, body.data.from, body.data.to);
+  });
 
   /** Copies a date range of a calendar to another (a season to the next one, or date to date). */
   app.post('/api/admin/group-rides/duplicate', async (req) => {

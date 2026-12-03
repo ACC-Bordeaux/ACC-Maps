@@ -49,3 +49,9 @@ export function groupRideDayFor(date: IsoDate, slot: Slot): GroupRideDay {
   if (weekday !== DAY_WEEKDAY[day]) throw new InvalidGroupRideError(WRONG_DAY[day]);
   return day;
 }
+
+/** Group ride day held on `date`, undefined when it is not a Wednesday, Saturday or Sunday. */
+export function groupRideDayOf(date: IsoDate): GroupRideDay | undefined {
+  const weekday = new Date(mustParse(date)).getUTCDay();
+  return (Object.keys(DAY_WEEKDAY) as GroupRideDay[]).find((d) => DAY_WEEKDAY[d] === weekday);
+}

@@ -8,6 +8,8 @@ import type {
   Slot,
 } from '@accmaps/shared';
 
+import type { AutofillCandidate } from '../domain/autofill.js';
+
 /** One route in one slot of one date, to be written to a calendar. */
 export interface SlotAssignment {
   date: IsoDate;
@@ -33,7 +35,12 @@ export interface GroupRideRepository {
     items: SlotAssignment[],
     onConflict: 'skip' | 'replace',
   ): DuplicateGroupRidesResult;
-  routeUsage(): RouteUsage[];
+  /** Deletes the group rides of a calendar between two dates (inclusive); returns the slots emptied. */
+  clearRange(discipline: Discipline, from: IsoDate, to: IsoDate): number;
+  /** Last scheduled date and number of slots scheduled from `today` on, per scheduled route. */
+  routeUsage(today: IsoDate): RouteUsage[];
+  /** Routes of a discipline with the slots they suit and the latest date they are scheduled. */
+  autofillCandidates(discipline: Discipline): AutofillCandidate[];
   /** Discipline of a route, undefined when it does not exist. */
   routeDiscipline(routeId: number): Discipline | undefined;
 }
