@@ -11,6 +11,7 @@ import { SqliteRouteRepository } from './routes/infrastructure/sqlite-route-repo
 import { createAuth } from './auth/auth.js';
 import { authRoutes, createSessionGuard } from './auth/http.js';
 import { routeEndpoints } from './routes/http/endpoints.js';
+import { createGpxCheck } from './group-rides/application/gpx-integrity.js';
 import { createGroupRideService } from './group-rides/application/group-ride-service.js';
 import { SqliteGroupRideRepository } from './group-rides/infrastructure/sqlite-group-ride-repository.js';
 import { groupRideEndpoints } from './group-rides/http/endpoints.js';
@@ -18,6 +19,21 @@ import { groupRideEndpoints } from './group-rides/http/endpoints.js';
 /** Today's date (`YYYY-MM-DD`) in the club's time zone, whatever the server's. */
 const clubToday = (): IsoDate =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris' }).format(new Date());
+
+/** The GPX files check, wired to the real database and disk (scheduled by `server.ts`, not by `buildApp`). */
+export function buildGpxCheck(
+  config: Config,
+  db: Db,
+  log: Parameters<typeof createGpxCheck>[0]['log'],
+  today: () => IsoDate = clubToday,
+) {
+  return createGpxCheck({
+    repo: new SqliteGroupRideRepository(db),
+    files: new FsGpxStorage(config.GPX_DIR),
+    today,
+    log,
+  });
+}
 
 export const VERSION = process.env.APP_VERSION ?? 'dev';
 

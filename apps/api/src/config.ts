@@ -1,4 +1,5 @@
 import { dirname, join } from 'node:path';
+import cron from 'node-cron';
 import { z } from 'zod';
 
 /** Fallback values outside production only: never used in production (the configuration is rejected there). */
@@ -38,6 +39,13 @@ const schema = z
     SUPERADMIN_EMAIL: optional(z.email()),
     SUPERADMIN_PASSWORD: optional(z.string().min(12, 'at least 12 characters')),
     SUPERADMIN_NAME: z.string().trim().min(1).default('Super admin'),
+    /**
+     * When the check of the upcoming planning's GPX files runs (cron expression, Europe/Paris).
+     * `off` disables it. Default: every 10 minutes.
+     */
+    GPX_CHECK_CRON: optional(
+      z.string().refine((v) => v === 'off' || cron.validate(v), 'not a valid cron expression'),
+    ),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
@@ -61,6 +69,7 @@ const schema = z
     AUTH_DATABASE_PATH:
       c.AUTH_DATABASE_PATH ??
       (c.DATABASE_PATH === ':memory:' ? ':memory:' : join(dirname(c.DATABASE_PATH), 'auth.db')),
+    GPX_CHECK_CRON: c.GPX_CHECK_CRON ?? '*/10 * * * *',
     BETTER_AUTH_SECRET: c.BETTER_AUTH_SECRET ?? DEV_AUTH_SECRET,
     BETTER_AUTH_URL: c.BETTER_AUTH_URL ?? DEV_AUTH_URL,
   }));

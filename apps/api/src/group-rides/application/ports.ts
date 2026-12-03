@@ -18,6 +18,20 @@ export interface SlotAssignment {
   routeId: number;
 }
 
+/** A route with at least one group ride from today on, and where its GPX file should be. */
+export interface UpcomingRoute {
+  routeId: number;
+  name: string;
+  fileKey: string;
+}
+
+/** A slot taken off the planning. */
+export interface RemovedSlot {
+  discipline: Discipline;
+  date: IsoDate;
+  slot: Slot;
+}
+
 /** Ports: what the use cases need, implemented by the infrastructure layer. */
 export interface GroupRideRepository {
   /** Group rides of a discipline's calendar with `from <= date <= to`, oldest first, each with its routes. */
@@ -39,6 +53,10 @@ export interface GroupRideRepository {
   clearRange(discipline: Discipline, from: IsoDate, to: IsoDate): number;
   /** Last scheduled date and number of slots scheduled from `today` on, per scheduled route. */
   routeUsage(today: IsoDate): RouteUsage[];
+  /** Routes scheduled at least once from `today` on (the group rides still to come). */
+  upcomingRoutes(today: IsoDate): UpcomingRoute[];
+  /** Takes a route off every group ride from `today` on (past ones are kept); returns what was removed. */
+  removeRouteFromUpcoming(routeId: number, today: IsoDate): RemovedSlot[];
   /** Routes of a discipline with the slots they suit and the latest date they are scheduled. */
   autofillCandidates(discipline: Discipline): AutofillCandidate[];
   /** Discipline of a route, undefined when it does not exist. */

@@ -1,11 +1,11 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { InjectOptions } from 'fastify';
+import type { FastifyInstance, InjectOptions } from 'fastify';
 import { buildApp } from '../src/app.js';
 import { createAuth } from '../src/auth/auth.js';
-import { loadConfig } from '../src/config.js';
-import { APP_MIGRATIONS_DIR, AUTH_MIGRATIONS_DIR, migrate, openDb } from '../src/db.js';
+import { loadConfig, type Config } from '../src/config.js';
+import { APP_MIGRATIONS_DIR, AUTH_MIGRATIONS_DIR, migrate, openDb, type Db } from '../src/db.js';
 
 export const TEST_USER = {
   email: 'mapper@acc.test',
@@ -16,10 +16,16 @@ export const ORIGIN = 'http://localhost:3000';
 
 /** Full app (two in-memory SQLite databases, GPX in a temporary folder) and its cleanup function. */
 /** `today` is fixed so that tests do not depend on the real date (group rides before it are read-only). */
-export async function createTestApp(today = '2025-01-01') {
+export async function createTestApp(today = '2025-01-01'): Promise<{
+  app: FastifyInstance;
+  dir: string;
+  close: () => Promise<void>;
+  db: Db;
+  config: Config;
+}> {
   const dir = mkdtempSync(join(tmpdir(), 'accmaps-gpx-'));
   const config = loadConfig({ NODE_ENV: 'test', DATABASE_PATH: ':memory:', GPX_DIR: dir });
-  const db = openDb(':memory:');
+  const db: Db = openDb(':memory:');
   const authDb = openDb(':memory:');
   migrate(db, APP_MIGRATIONS_DIR);
   migrate(authDb, AUTH_MIGRATIONS_DIR);
@@ -34,7 +40,7 @@ export async function createTestApp(today = '2025-01-01') {
     authDb.close();
     rmSync(dir, { recursive: true, force: true });
   };
-  return { app, dir, close };
+  return { app, dir, close, db, config };
 }
 
 type App = Awaited<ReturnType<typeof createTestApp>>['app'];
