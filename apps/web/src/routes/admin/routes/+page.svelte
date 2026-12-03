@@ -1,14 +1,26 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import type { RouteSummary } from '@accmaps/shared';
-  import { DISCIPLINE_LABELS, RELIEF_LABELS, SLOT_LABELS } from '@accmaps/shared';
+  import type { Discipline, Relief, Slot } from '@accmaps/shared';
+  import {
+    DISCIPLINES,
+    DISCIPLINE_LABELS,
+    RELIEFS,
+    RELIEF_LABELS,
+    SLOTS,
+    SLOT_LABELS,
+  } from '@accmaps/shared';
   import { listRoutes } from '../../../lib/api.js';
   import { formatDate, formatKm, formatMeters } from '../../../lib/format.js';
+  import SlotTag from '../../../lib/SlotTag.svelte';
   import TrackPreview from '../../../lib/TrackPreview.svelte';
 
   let routes = $state<RouteSummary[] | null>(null);
   let error = $state<string | null>(null);
   let q = $state('');
+  let disciplines = $state<Discipline[]>([]);
+  let reliefs = $state<Relief[]>([]);
+  let slots = $state<Slot[]>([]);
 
   $effect(() => {
     listRoutes().then(
@@ -17,12 +29,27 @@
     );
   });
 
-  const shown = $derived(
-    (routes ?? []).filter((p) => {
-      const needle = q.trim().toLowerCase();
-      return !needle || `${p.name} ${p.fileName} ${p.id}`.toLowerCase().includes(needle);
-    }),
+  const shown = $derived.by(() => {
+    const needle = q.trim().toLowerCase();
+    return (routes ?? []).filter(
+      (p) =>
+        (!needle || `${p.name} ${p.fileName} ${p.id}`.toLowerCase().includes(needle)) &&
+        (disciplines.length === 0 || disciplines.includes(p.discipline)) &&
+        (reliefs.length === 0 || (p.relief !== null && reliefs.includes(p.relief))) &&
+        (slots.length === 0 || p.slots.some((s) => slots.includes(s))),
+    );
+  });
+
+  const filtered = $derived(
+    q.trim() !== '' || disciplines.length > 0 || reliefs.length > 0 || slots.length > 0,
   );
+
+  function reset() {
+    q = '';
+    disciplines = [];
+    reliefs = [];
+    slots = [];
+  }
 </script>
 
 <svelte:head><title>Parcours · Espace admin ACC</title></svelte:head>
@@ -51,15 +78,52 @@
     <a class="btn" href={resolve('/admin/routes/new')}>Ajouter le premier parcours</a>
   </section>
 {:else}
-  <div class="search">
-    <label class="sr-only" for="q">Rechercher un parcours</label>
-    <input
-      id="q"
-      type="search"
-      placeholder="Rechercher : nom, fichier, n° de parcours…"
-      bind:value={q}
-    />
-  </div>
+  <section class="filters" aria-label="Filtres">
+    <div class="search">
+      <label class="sr-only" for="q">Rechercher un parcours</label>
+      <input
+        id="q"
+        type="search"
+        placeholder="Rechercher : nom, fichier, n° de parcours…"
+        bind:value={q}
+      />
+    </div>
+    <div class="groups">
+      <fieldset>
+        <legend>Pratique</legend>
+        {#each DISCIPLINES as d (d)}
+          <label class="chip">
+            <input type="checkbox" value={d} bind:group={disciplines} />
+            <span>{DISCIPLINE_LABELS[d]}</span>
+          </label>
+        {/each}
+      </fieldset>
+      <fieldset>
+        <legend>Relief</legend>
+        {#each RELIEFS as r (r)}
+          <label class="chip">
+            <input type="checkbox" value={r} bind:group={reliefs} />
+            <span>{RELIEF_LABELS[r]}</span>
+          </label>
+        {/each}
+      </fieldset>
+      <fieldset>
+        <legend>Convient pour</legend>
+        {#each SLOTS as s (s)}
+          <label class="chip slot slot-{s}">
+            <input type="checkbox" value={s} bind:group={slots} />
+            <span>{SLOT_LABELS[s]}</span>
+          </label>
+        {/each}
+      </fieldset>
+    </div>
+    <div class="status" aria-live="polite">
+      <span class="muted">{shown.length} sur {routes.length} parcours</span>
+      {#if filtered}<button type="button" class="reset" onclick={reset}>
+          Réinitialiser les filtres
+        </button>{/if}
+    </div>
+  </section>
   <section class="table-card" aria-label="Liste des parcours">
     <table>
       <colgroup>
@@ -111,9 +175,7 @@
             <td class="num"><strong>{formatKm(p.distanceM)}</strong></td>
             <td class="num">{formatMeters(p.elevationGainM)}</td>
             <td>
-              {#each p.slots as c (c)}<span class="tag">{SLOT_LABELS[c]}</span>{:else}<span
-                  class="tag dashed"
-                >
+              {#each p.slots as c (c)}<SlotTag slot={c} />{:else}<span class="tag dashed">
                   Hors catégorie
                 </span>{/each}
             </td>
@@ -128,7 +190,7 @@
             </td>
           </tr>
         {:else}
-          <tr><td colspan="6" class="muted none">Aucun résultat pour « {q} ».</td></tr>
+          <tr><td colspan="7" class="muted none">Aucun parcours ne correspond aux filtres.</td></tr>
         {/each}
       </tbody>
     </table>
@@ -177,8 +239,110 @@
     align-items: center;
     text-decoration: none;
   }
-  .search {
+  .filters {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
     margin-bottom: 14px;
+  }
+  .groups {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+  }
+  fieldset {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  legend {
+    float: left;
+    padding: 0 8px 0 0;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+  }
+  .chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 20px;
+    border: 1.5px solid var(--bleu-clair);
+    background: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    box-sizing: border-box;
+  }
+  .chip input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    cursor: pointer;
+  }
+  .chip:has(input:focus-visible) {
+    outline: 3px solid var(--bleu-clair);
+    outline-offset: 2px;
+  }
+  /* Selected: plain chips fill deep blue; slot chips take their own colour code. */
+  .chip:has(input:checked)::before {
+    content: '✓';
+    margin-right: 6px;
+  }
+  .chip:not(.slot):has(input:checked) {
+    background: var(--bleu-profond);
+    border-color: var(--bleu-profond);
+    color: #fff;
+  }
+  /* Unselected slot chips keep a swatch of their colour so the code is learnable. */
+  .chip.slot {
+    border-color: var(--slot-border);
+  }
+  .chip.slot::after {
+    content: '';
+    order: -1;
+    width: 12px;
+    height: 12px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--slot-bg);
+    border: 1.5px solid var(--slot-border);
+  }
+  .chip.slot:has(input:checked) {
+    background: var(--slot-bg);
+    color: var(--slot-fg);
+    box-shadow: 0 0 0 2px var(--bleu-profond);
+  }
+  .chip.slot:has(input:checked)::after {
+    display: none;
+  }
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 24px;
+  }
+  .reset {
+    border: 0;
+    background: none;
+    padding: 8px 0;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: underline;
+    color: inherit;
+    cursor: pointer;
   }
   input {
     width: 100%;
@@ -281,16 +445,12 @@
     text-align: center;
     padding: 24px;
   }
-  .tag {
+  .tag.dashed {
     display: inline-block;
     margin: 0 4px 2px 0;
     font-size: 12px;
     font-weight: 700;
-    padding: 3px 8px;
     border-radius: 10px;
-    background: var(--bleu-clair);
-  }
-  .tag.dashed {
     background: #fff;
     border: 1.5px dashed var(--bleu-profond);
     padding: 1.5px 6.5px;

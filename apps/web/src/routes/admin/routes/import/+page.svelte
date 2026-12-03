@@ -16,6 +16,8 @@
     status: Status;
     /** Analysis or save error, shown in the row */
     error: string | null;
+    /** The save was refused because the file is already in the library */
+    duplicate: boolean;
     analysis: GpxAnalysis | null;
     name: string;
     discipline: Discipline;
@@ -37,9 +39,11 @@
   const savable = $derived(items.filter((i) => i.analysis && i.status !== 'saved'));
   const savedCount = $derived(items.filter((i) => i.status === 'saved').length);
 
-  async function add(files: File[]) {
+  async function add(files: File[], replace = false) {
     const gpx = files.filter(isGpx);
     ignored = files.length - gpx.length;
+    // Picking a folder starts a new selection; picking files adds to the current one
+    if (replace && !saving) items = [];
     // Skip files already in the list (same name and size), e.g. when a folder is picked twice
     const fresh = gpx.filter(
       (f) => !items.some((i) => i.file.name === f.name && i.file.size === f.size),
@@ -49,6 +53,7 @@
       file,
       status: 'analysing',
       error: null,
+      duplicate: false,
       analysis: null,
       name: file.name.replace(/\.gpx$/i, ''),
       discipline: 'road',
@@ -106,7 +111,11 @@
       .map((i) => i.webkitGetAsEntry?.())
       .filter((x): x is FileSystemEntry => !!x);
     const files = entries.length ? (await Promise.all(entries.map(filesOf))).flat() : [...dt.files];
-    await add(files);
+    // A dropped folder replaces the selection, dropped files are added to it
+    await add(
+      files,
+      entries.some((e) => e.isDirectory),
+    );
   }
 
   function remove(key: number) {
@@ -125,6 +134,7 @@
       if (item.name.trim() === '') continue;
       item.status = 'saving';
       item.error = null;
+      item.duplicate = false;
       try {
         await createRoute(item.file, {
           name: item.name.trim(),
@@ -134,12 +144,12 @@
         item.status = 'saved';
       } catch (err) {
         item.status = 'error';
-        item.error =
-          err instanceof ApiRequestError && err.body?.code === 'duplicate'
-            ? 'Déjà dans la bibliothèque (même fichier).'
-            : err instanceof Error
-              ? err.message
-              : String(err);
+        if (err instanceof ApiRequestError && err.body?.code === 'duplicate') {
+          item.duplicate = true;
+          item.error = 'Déjà dans la bibliothèque (même fichier).';
+        } else {
+          item.error = err instanceof Error ? err.message : String(err);
+        }
       }
     }
     saving = false;
@@ -188,7 +198,7 @@
         webkitdirectory
         disabled={saving}
         onchange={(e) => {
-          void add([...(e.currentTarget.files ?? [])]);
+          void add([...(e.currentTarget.files ?? [])], true);
           e.currentTarget.value = '';
         }}
       />
@@ -262,7 +272,9 @@
               Retirer
             </button>
           </div>
-          {#if item.error}<p class="error" role="alert">{item.error}</p>{/if}
+          {#if item.duplicate}
+            <p class="warning" role="alert"><span aria-hidden="true">⚠</span> {item.error}</p>
+          {:else if item.error}<p class="error" role="alert">{item.error}</p>{/if}
           {#if item.analysis && item.status !== 'saved'}
             <div class="fields">
               <input
@@ -361,6 +373,16 @@
   }
   .item.failed {
     border: 1.5px dashed var(--bleu-profond);
+  }
+  /* Warning: filled deep blue with white text, the strongest contrast of the palette */
+  .warning {
+    margin: 0;
+    padding: 8px 14px;
+    border-radius: 16px;
+    background: var(--bleu-profond);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
   }
   .item.done {
     background: var(--voile);
