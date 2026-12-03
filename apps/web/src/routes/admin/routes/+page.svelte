@@ -10,7 +10,7 @@
     SLOTS,
     SLOT_LABELS,
   } from '@accmaps/shared';
-  import { listRoutes } from '../../../lib/api.js';
+  import { getRouteUsage, listRoutes } from '../../../lib/api.js';
   import { formatDate, formatKm, formatMeters } from '../../../lib/format.js';
   import SlotTag from '../../../lib/SlotTag.svelte';
   import TrackPreview from '../../../lib/TrackPreview.svelte';
@@ -22,22 +22,37 @@
   let reliefs = $state<Relief[]>([]);
   let slots = $state<Slot[]>([]);
 
+  // Slots scheduled today or later, per route (absent = never scheduled = 0)
+  let upcoming = $state(new Map<number, number>());
+  // Sort on the "À venir" column: ascending, then descending, then the catalogue order again
+  let sort = $state<'asc' | 'desc' | null>(null);
+
   $effect(() => {
-    listRoutes().then(
-      (l) => (routes = l),
+    Promise.all([listRoutes(), getRouteUsage()]).then(
+      ([l, u]) => {
+        routes = l;
+        upcoming = new Map(u.map((x) => [x.routeId, x.upcomingCount]));
+      },
       (e: unknown) => (error = e instanceof Error ? e.message : String(e)),
     );
   });
 
+  const upcomingOf = (id: number) => upcoming.get(id) ?? 0;
+  const cycleSort = () => (sort = sort === null ? 'asc' : sort === 'asc' ? 'desc' : null);
+
   const shown = $derived.by(() => {
     const needle = q.trim().toLowerCase();
-    return (routes ?? []).filter(
+    const list = (routes ?? []).filter(
       (p) =>
         (!needle || `${p.name} ${p.fileName} ${p.id}`.toLowerCase().includes(needle)) &&
         (disciplines.length === 0 || disciplines.includes(p.discipline)) &&
         (reliefs.length === 0 || (p.relief !== null && reliefs.includes(p.relief))) &&
         (slots.length === 0 || p.slots.some((s) => slots.includes(s))),
     );
+    if (sort === null) return list;
+    // Array.sort is stable: routes with the same count keep the catalogue order
+    const dir = sort === 'asc' ? 1 : -1;
+    return list.toSorted((a, b) => dir * (upcomingOf(a.id) - upcomingOf(b.id)));
   });
 
   const filtered = $derived(
@@ -131,6 +146,7 @@
         <col class="discipline-col" />
         <col class="distance-col" />
         <col class="gain-col" />
+        <col class="upcoming-col" />
         <col class="slots-col" />
         <col class="date-col" />
         <col class="actions-col" />
@@ -141,6 +157,21 @@
           <th>Pratique</th>
           <th class="num">Distance</th>
           <th class="num">D+</th>
+          <th
+            class="num"
+            aria-sort={sort === 'asc' ? 'ascending' : sort === 'desc' ? 'descending' : 'none'}
+          >
+            <button
+              type="button"
+              class="sort"
+              onclick={cycleSort}
+              title="Trier par nombre de planifications à venir"
+            >
+              À venir <span aria-hidden="true">
+                {sort === 'asc' ? '↑' : sort === 'desc' ? '↓' : '↕'}
+              </span>
+            </button>
+          </th>
           <th>Convient pour</th>
           <th>Ajouté le</th>
           <th><span class="sr-only">Actions</span></th>
@@ -174,6 +205,9 @@
             </td>
             <td class="num"><strong>{formatKm(p.distanceM)}</strong></td>
             <td class="num">{formatMeters(p.elevationGainM)}</td>
+            <td class="num">
+              <span class:none-yet={upcomingOf(p.id) === 0}>{upcomingOf(p.id)}</span>
+            </td>
             <td>
               {#each p.slots as c (c)}<SlotTag slot={c} />{:else}<span class="tag dashed">
                   Hors catégorie
@@ -190,7 +224,7 @@
             </td>
           </tr>
         {:else}
-          <tr><td colspan="7" class="muted none">Aucun parcours ne correspond aux filtres.</td></tr>
+          <tr><td colspan="8" class="muted none">Aucun parcours ne correspond aux filtres.</td></tr>
         {/each}
       </tbody>
     </table>
@@ -369,25 +403,46 @@
     font-size: 14px;
   }
   col.name-col {
-    width: 30%;
+    width: 27%;
   }
   col.discipline-col {
-    width: 12%;
-  }
-  col.distance-col {
     width: 11%;
   }
+  col.distance-col {
+    width: 10%;
+  }
   col.gain-col {
+    width: 8%;
+  }
+  col.upcoming-col {
     width: 9%;
   }
   col.slots-col {
     width: 17%;
   }
   col.actions-col {
-    width: 9%;
+    width: 7%;
   }
   col.date-col {
-    width: 12%;
+    width: 11%;
+  }
+  /* Sortable header: a real button, same look as the other headers */
+  .sort {
+    border: 0;
+    background: none;
+    padding: 0;
+    min-height: 44px;
+    color: inherit;
+    font: inherit;
+    text-transform: inherit;
+    letter-spacing: inherit;
+    cursor: pointer;
+  }
+  .sort:hover {
+    text-decoration: underline;
+  }
+  .none-yet {
+    opacity: 0.55;
   }
   th {
     text-align: left;
