@@ -6,6 +6,8 @@ import {
   DuplicateRouteError,
   GpxError,
   GpxFileMissingError,
+  GpxMismatchError,
+  GpxPresentError,
   RouteNotFoundError,
 } from '../src/routes/domain/errors.js';
 
@@ -39,7 +41,7 @@ function setup(opts: { failCreate?: boolean } = {}) {
     },
     getFile(id) {
       const row = rows.find((r) => r.id === id);
-      return row && { fileKey: row.fileKey, fileName: row.fileName };
+      return row && { fileKey: row.fileKey, fileName: row.fileName, fileSha256: row.fileSha256 };
     },
   };
   let n = 0;
@@ -56,6 +58,12 @@ function setup(opts: { failCreate?: boolean } = {}) {
     },
     async remove(key) {
       files.delete(key);
+    },
+    async exists(key) {
+      return files.has(key);
+    },
+    async write(key, content) {
+      files.set(key, content);
     },
   };
   return { service: createRouteService({ repo, storage }), rows, files };
@@ -162,6 +170,29 @@ describe('RouteService', () => {
     await service.create({ content: gpx(), fileName: 'a.gpx' }, meta);
     files.clear();
     await expect(service.getGpx(1)).rejects.toBeInstanceOf(GpxFileMissingError);
+  });
+
+  it('detail says whether the GPX file is still there', async () => {
+    const { service, files } = setup();
+    await service.create({ content: gpx(), fileName: 'a.gpx' }, meta);
+    expect((await service.detail(1)).gpxMissing).toBe(false);
+    files.clear();
+    expect((await service.detail(1)).gpxMissing).toBe(true);
+    await expect(service.detail(42)).rejects.toBeInstanceOf(RouteNotFoundError);
+  });
+
+  it('restoreGpx puts the same file back, and only that file', async () => {
+    const { service, files } = setup();
+    const content = gpx();
+    await service.create({ content, fileName: 'a.gpx' }, meta);
+    await expect(service.restoreGpx(1, content)).rejects.toBeInstanceOf(GpxPresentError);
+    files.clear();
+    await expect(service.restoreGpx(1, gpx(1))).rejects.toBeInstanceOf(GpxMismatchError);
+    expect((await service.detail(1)).gpxMissing).toBe(true);
+    await service.restoreGpx(1, content);
+    expect((await service.detail(1)).gpxMissing).toBe(false);
+    expect((await service.getGpx(1)).content.equals(content)).toBe(true);
+    await expect(service.restoreGpx(42, content)).rejects.toBeInstanceOf(RouteNotFoundError);
   });
 
   it('get throws RouteNotFoundError', () => {

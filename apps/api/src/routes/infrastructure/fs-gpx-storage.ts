@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
+import { access, mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { GpxStorage } from '../application/ports.js';
 import { GpxFileMissingError } from '../domain/errors.js';
@@ -26,6 +26,31 @@ export class FsGpxStorage implements GpxStorage {
       if ((err as { code?: string }).code === 'ENOENT') throw new GpxFileMissingError();
       throw err;
     }
+  }
+
+  async exists(key: string): Promise<boolean> {
+    try {
+      await access(resolve(this.dir, key));
+      return true;
+    } catch (err) {
+      if ((err as { code?: string }).code === 'ENOENT') return false;
+      throw err;
+    }
+  }
+
+  /** The folder exists and holds at least one file: an empty or absent folder means a storage problem. */
+  async isAvailable(): Promise<boolean> {
+    try {
+      return (await readdir(this.dir)).length > 0;
+    } catch (err) {
+      if ((err as { code?: string }).code === 'ENOENT') return false;
+      throw err;
+    }
+  }
+
+  async write(key: string, content: Buffer): Promise<void> {
+    await mkdir(this.dir, { recursive: true });
+    await writeFile(resolve(this.dir, key), content, { flag: 'wx' });
   }
 
   async remove(key: string): Promise<void> {

@@ -1,7 +1,12 @@
 import { createHash } from 'node:crypto';
-import type { GpxAnalysis, Route, RouteMeta, RouteSummary } from '@accmaps/shared';
+import type { GpxAnalysis, Route, RouteDetail, RouteMeta, RouteSummary } from '@accmaps/shared';
 import { analyseGpx, simplify } from '../domain/gpx.js';
-import { DuplicateRouteError, RouteNotFoundError } from '../domain/errors.js';
+import {
+  DuplicateRouteError,
+  GpxMismatchError,
+  GpxPresentError,
+  RouteNotFoundError,
+} from '../domain/errors.js';
 import type { GpxStorage, RouteRepository } from './ports.js';
 
 export interface GpxFile {
@@ -15,12 +20,19 @@ export interface RouteService {
   create(file: GpxFile, meta: RouteMeta): Promise<Route>;
   list(): RouteSummary[];
   get(id: number): Route;
+  /** The route and whether its GPX file is still on the disk. */
+  detail(id: number): Promise<RouteDetail>;
   /** Edits name, discipline and slots. The track itself cannot be changed: delete and re-import instead. */
   update(id: number, meta: RouteMeta): Route;
   /** Deletes the route and its GPX file. */
   delete(id: number): Promise<void>;
   /** The original GPX file, for download. */
   getGpx(id: number): Promise<{ content: Buffer; fileName: string }>;
+  /**
+   * Puts back the GPX file of a route whose file went missing. Only the very file that was imported
+   * is accepted (same SHA-256), so the stored track and statistics stay consistent with it.
+   */
+  restoreGpx(id: number, content: Buffer): Promise<void>;
 }
 
 const THUMB_POINTS = 60;
@@ -73,6 +85,13 @@ export function createRouteService(deps: {
       return route;
     },
 
+    async detail(id) {
+      const route = repo.get(id);
+      const file = repo.getFile(id);
+      if (!route || !file) throw new RouteNotFoundError();
+      return { ...route, gpxMissing: !(await storage.exists(file.fileKey)) };
+    },
+
     update(id, meta) {
       const route = repo.update(id, meta);
       if (!route) throw new RouteNotFoundError();
@@ -90,6 +109,16 @@ export function createRouteService(deps: {
       const file = repo.getFile(id);
       if (!file) throw new RouteNotFoundError();
       return { content: await storage.read(file.fileKey), fileName: file.fileName };
+    },
+
+    async restoreGpx(id, content) {
+      const file = repo.getFile(id);
+      if (!file) throw new RouteNotFoundError();
+      if (await storage.exists(file.fileKey)) throw new GpxPresentError();
+      if (createHash('sha256').update(content).digest('hex') !== file.fileSha256) {
+        throw new GpxMismatchError();
+      }
+      await storage.write(file.fileKey, content);
     },
   };
 }

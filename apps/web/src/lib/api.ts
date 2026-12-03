@@ -13,6 +13,7 @@ import type {
   GroupRide,
   GroupRideList,
   Route,
+  RouteDetail,
   RouteMeta,
   RouteSummary,
   RouteUsage,
@@ -60,7 +61,14 @@ export function analyseGpx(file: File): Promise<GpxAnalysis> {
   return request('/api/admin/routes/analyse', { method: 'POST', body: form });
 }
 
-export const getRoute = (id: number) => request<Route>(`/api/admin/routes/${id}`);
+export const getRoute = (id: number) => request<RouteDetail>(`/api/admin/routes/${id}`);
+
+/** Puts back the GPX file of a route whose file went missing (it must be the file that was imported). */
+export function restoreRouteGpx(id: number, file: File): Promise<null> {
+  const form = new FormData();
+  form.append('file', file);
+  return request(`/api/admin/routes/${id}/gpx`, { method: 'PUT', body: form });
+}
 
 /** Edits name, discipline and slots; the track cannot be changed. */
 export const updateRoute = (id: number, meta: RouteMeta) =>

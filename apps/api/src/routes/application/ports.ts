@@ -25,7 +25,7 @@ export interface RouteRepository {
   /** Deletes the route and returns the storage key of its GPX file (undefined if it does not exist). */
   remove(id: number): string | undefined;
   /** Storage key and original name of the route's GPX file. */
-  getFile(id: number): { fileKey: string; fileName: string } | undefined;
+  getFile(id: number): { fileKey: string; fileName: string; fileSha256: string } | undefined;
 }
 
 export interface GpxStorage {
@@ -34,4 +34,8 @@ export interface GpxStorage {
   /** Throws GpxFileMissingError when the file is not on the disk. */
   read(key: string): Promise<Buffer>;
   remove(key: string): Promise<void>;
+  /** True when the file is on the disk. */
+  exists(key: string): Promise<boolean>;
+  /** Writes the file under an existing key (restoring a file that went missing). */
+  write(key: string, content: Buffer): Promise<void>;
 }

@@ -1,9 +1,15 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { goto } from '$app/navigation';
+  import { goto, invalidateAll } from '$app/navigation';
   import { resolve } from '$app/paths';
   import type { Discipline, Slot } from '@accmaps/shared';
-  import { deleteRoute, gpxDownloadUrl, updateRoute } from '../../../../lib/api.js';
+  import {
+    ApiRequestError,
+    deleteRoute,
+    gpxDownloadUrl,
+    restoreRouteGpx,
+    updateRoute,
+  } from '../../../../lib/api.js';
   import ConfirmDialog from '../../../../lib/ConfirmDialog.svelte';
   import { formatDate } from '../../../../lib/format.js';
   import RouteMetaForm from '../../../../lib/RouteMetaForm.svelte';
@@ -34,7 +40,7 @@
     e.preventDefault();
     submitted = true;
     errorMessage = null;
-    if (name.trim() === '') return;
+    if (mismatch || name.trim() === '') return;
     saving = true;
     try {
       await updateRoute(route.id, { name: name.trim(), discipline, slots });
@@ -43,6 +49,31 @@
       errorMessage = err instanceof Error ? err.message : String(err);
     } finally {
       saving = false;
+    }
+  }
+
+  let restoring = $state(false);
+  let restoreError = $state<string | null>(null);
+  // The file given back is not the one that was imported: this route cannot be saved or restored
+  // any more from here, only deleted
+  let mismatch = $state(false);
+
+  /** The GPX file went missing from the server: the mapper gives back the file that was imported. */
+  async function restore(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    restoring = true;
+    restoreError = null;
+    try {
+      await restoreRouteGpx(route.id, file);
+      await invalidateAll();
+    } catch (err) {
+      mismatch = err instanceof ApiRequestError && err.body?.code === 'gpx_mismatch';
+      restoreError = err instanceof Error ? err.message : String(err);
+    } finally {
+      restoring = false;
     }
   }
 
@@ -97,24 +128,55 @@
               : 'Parcours ouvert (aller simple)'}
           </span>
         </div>
-        <!-- Same-origin API link: the session cookie authenticates it, the server sends it as an attachment -->
-        <a class="btn ghost" href={gpxDownloadUrl(route.id)} download rel="external">
-          <svg
-            viewBox="0 0 24 24"
-            width="18"
-            height="18"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M12 4v11M7 11l5 5 5-5M5 20h14" />
-          </svg>
-          Télécharger le GPX
-        </a>
+        {#if route.gpxMissing}
+          <label class="btn" class:disabled={restoring || mismatch}>
+            {restoring ? 'Envoi…' : 'Rétablir le fichier'}
+            <input
+              type="file"
+              class="sr-only"
+              accept=".gpx,application/gpx+xml,application/xml,text/xml"
+              disabled={restoring || mismatch}
+              onchange={restore}
+            />
+          </label>
+        {:else}
+          <!-- Same-origin API link: the session cookie authenticates it, the server sends it as an attachment -->
+          <a class="btn ghost" href={gpxDownloadUrl(route.id)} download rel="external">
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 4v11M7 11l5 5 5-5M5 20h14" />
+            </svg>
+            Télécharger le GPX
+          </a>
+        {/if}
       </div>
+      {#if route.gpxMissing}
+        <p class="missing" role="alert">
+          Le fichier GPX de ce parcours a disparu du serveur : il ne peut plus être téléchargé. Le
+          tracé, les statistiques et la planification ne sont pas touchés. Rétablissez-le en
+          renvoyant le fichier d'origine (<strong>{route.fileName}</strong>) : un autre fichier est
+          refusé.
+        </p>
+      {/if}
+      {#if mismatch}
+        <!-- Explicit exception to the "no red" rule: a wrong file is a dead end, not a hiccup -->
+        <p class="mismatch" role="alert">
+          {restoreError}
+          Ce parcours ne peut plus être enregistré : il ne reste qu'à le supprimer (retirez-le d'abord
+          de la planification s'il y est programmé).
+        </p>
+      {:else if restoreError}
+        <p class="error" role="alert">{restoreError}</p>
+      {/if}
 
       <RouteStats
         distanceM={route.distanceM}
@@ -159,7 +221,7 @@
       </button>
       <div class="right">
         <a class="btn ghost" href={resolve('/admin/routes')}>Annuler</a>
-        <button class="btn" type="submit" disabled={saving || deleting}>
+        <button class="btn" type="submit" disabled={saving || deleting || mismatch}>
           {saving ? 'Enregistrement…' : 'Enregistrer'}
         </button>
       </div>
@@ -219,6 +281,33 @@
     border-radius: 16px;
     border: 1.5px solid var(--bleu-clair);
     background: var(--voile);
+  }
+  /* Incomplete state: dashed deep-blue outline, never red (brand rule) */
+  .missing {
+    margin: 10px 0 0;
+    padding: 12px 16px;
+    border-radius: 16px;
+    border: 2px dashed var(--bleu-profond);
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  label.btn {
+    cursor: pointer;
+  }
+  label.btn.disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .mismatch {
+    margin: 10px 0 0;
+    padding: 12px 16px;
+    border-radius: 16px;
+    border: 2px solid #b3261e;
+    color: #b3261e;
+    background: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.35;
   }
   .grow {
     flex: 1;

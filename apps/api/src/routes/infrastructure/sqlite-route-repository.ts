@@ -144,8 +144,9 @@ export class SqliteRouteRepository implements RouteRepository {
   }
 
   getFile(id: number) {
-    const row = this.db.prepare('SELECT file_key, file_name FROM routes WHERE id = ?').get(id) as
-      { file_key: string; file_name: string } | undefined;
-    return row && { fileKey: row.file_key, fileName: row.file_name };
+    const row = this.db
+      .prepare('SELECT file_key, file_name, file_sha256 FROM routes WHERE id = ?')
+      .get(id) as { file_key: string; file_name: string; file_sha256: string } | undefined;
+    return row && { fileKey: row.file_key, fileName: row.file_name, fileSha256: row.file_sha256 };
   }
 }
