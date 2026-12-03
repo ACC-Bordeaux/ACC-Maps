@@ -1,5 +1,6 @@
 <script lang="ts">
   import type {
+    AutofillPreview,
     Discipline,
     IsoDate,
     GroupRide,
@@ -16,15 +17,20 @@
     GROUP_RIDE_DAY_LABELS,
     GROUP_RIDE_SLOTS,
     SLOT_GROUP_RIDE_DAY,
+    SLOT_LABELS,
   } from '@accmaps/shared';
   import {
+    autofillGroupRides,
+    getAutofillPreview,
     clearGroupRideSlot,
+    clearGroupRides,
     getRouteUsage,
     listGroupRides,
     listRoutes,
     setGroupRideRoute,
   } from '../../../lib/api.js';
   import { formatKm, formatMeters } from '../../../lib/format.js';
+  import ConfirmDialog from '../../../lib/ConfirmDialog.svelte';
   import GroupRidePanel from '../../../lib/GroupRidePanel.svelte';
   import {
     addDays,
@@ -37,7 +43,7 @@
     today,
   } from '../../../lib/planning.js';
 
-  const WEEKS = 6;
+  const WEEKS = 4;
   const LENGTH_LABELS = { short: 'Courte', long: 'Longue' } as const;
 
   // One calendar per discipline (road, gravel, mtb)
@@ -50,6 +56,19 @@
   let loadError = $state<string | null>(null);
   let actionError = $state<string | null>(null);
   let busy = $state(false);
+  let confirmAutofill = $state(false);
+  // "Compléter jusqu'au": extends (or shortens) the filled period to a date of the mapper's choice
+  let useEndDate = $state(false);
+  let endDate = $state('');
+  let preview = $state<AutofillPreview | null>(null);
+  let previewError = $state<string | null>(null);
+  let confirmClear = $state(false);
+  // "Vider jusqu'au": extends (or shortens) the emptied period to a date of the mapper's choice
+  let clearUseEnd = $state(false);
+  let clearEnd = $state('');
+  let clearCount = $state<number | null>(null);
+  let clearCountError = $state<string | null>(null);
+  let autofillResult = $state<string | null>(null);
   let selected = $state<{ date: IsoDate; day: GroupRideDay } | null>(null);
 
   const weeks = $derived(
@@ -68,6 +87,23 @@
   const from = $derived(start);
   const to = $derived(addDays(start, WEEKS * 7 - 1));
   const todayDate = $derived(today());
+  const windowSlots = $derived(
+    groupRides.filter((o) => o.date >= todayDate).reduce((n, o) => n + o.routes.length, 0),
+  );
+  /** Last day of the automatic fill: the end of the displayed period unless a date was chosen. */
+  const autofillTo = $derived(useEndDate && endDate ? endDate : to);
+  const MAX_FILL_DAYS = 399; // the API refuses longer periods
+  function endDateError(date: string): string | null {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return 'Choisissez une date de fin.';
+    if (date < todayDate) return 'La date de fin est déjà passée.';
+    if (date < from) return 'La date de fin précède le début de la période affichée.';
+    if (date > addDays(from, MAX_FILL_DAYS)) return 'La période est limitée à environ 13 mois.';
+    return null;
+  }
+  const autofillRangeError = $derived(useEndDate ? endDateError(endDate) : null);
+  /** Last day of the emptying: the end of the displayed period unless a date was chosen. */
+  const clearTo = $derived(clearUseEnd && clearEnd ? clearEnd : to);
+  const clearRangeError = $derived(clearUseEnd ? endDateError(clearEnd) : null);
   const byDate = $derived(new Map(groupRides.map((o) => [o.date, o])));
 
   const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -124,6 +160,80 @@
   const clear = (date: IsoDate, slot: Slot) =>
     run(() => clearGroupRideSlot(discipline, date, slot));
 
+  // What the fill would work with, refreshed whenever the dialog opens or the end date changes
+  $effect(() => {
+    if (!confirmAutofill || autofillRangeError) {
+      preview = null;
+      return;
+    }
+    const d = discipline;
+    const f = from;
+    const t = autofillTo;
+    previewError = null;
+    getAutofillPreview(d, f, t).then(
+      (p) => {
+        if (d === discipline && f === from && t === autofillTo) preview = p;
+      },
+      (e: unknown) => (previewError = message(e)),
+    );
+  });
+
+  async function autofill() {
+    autofillResult = null;
+    const d = discipline;
+    let filled = 0;
+    let unfilled = 0;
+    const ok = await run(async () => {
+      ({ filled, unfilled } = await autofillGroupRides(d, from, autofillTo));
+    });
+    confirmAutofill = false;
+    if (!ok) return;
+    const slotsLabel = (n: number) => `${n} créneau${n > 1 ? 'x' : ''}`;
+    autofillResult =
+      filled === 0
+        ? 'Aucun créneau rempli : rien à compléter, ou aucun parcours adapté.'
+        : `${slotsLabel(filled)} complété${filled > 1 ? 's' : ''}` +
+          (unfilled > 0
+            ? `, ${slotsLabel(unfilled)} laissé${unfilled > 1 ? 's' : ''} vide${unfilled > 1 ? 's' : ''} (aucun parcours adapté).`
+            : '.');
+  }
+
+  // Slots that "Vider" would empty (from today on, past group rides are kept), counted again
+  // whenever the dialog opens or the end date changes: the period may go beyond the displayed window
+  $effect(() => {
+    if (!confirmClear || clearRangeError) {
+      clearCount = null;
+      return;
+    }
+    const d = discipline;
+    const f = from;
+    const t = clearTo;
+    clearCountError = null;
+    listGroupRides(d, f < todayDate ? todayDate : f, t).then(
+      (l) => {
+        if (d === discipline && f === from && t === clearTo) {
+          clearCount = l.reduce((n, o) => n + o.routes.length, 0);
+        }
+      },
+      (e: unknown) => (clearCountError = message(e)),
+    );
+  });
+
+  async function clearPeriod() {
+    autofillResult = null;
+    let removed = 0;
+    const ok = await run(async () => {
+      ({ removed } = await clearGroupRides(discipline, from, clearTo));
+    });
+    confirmClear = false;
+    if (ok) {
+      autofillResult =
+        removed === 0
+          ? 'Rien à vider.'
+          : `${removed} parcours retiré${removed > 1 ? 's' : ''} de la planification.`;
+    }
+  }
+
   // Back from "create a route" (see GroupRidePanel): reopen that day and put the new route in its slot
   let resumed = false;
   $effect(() => {
@@ -174,18 +284,173 @@
       </button>
     {/each}
   </div>
-  <div class="pager" role="group" aria-label="Période affichée">
-    <button type="button" class="btn ghost" onclick={() => (start = addDays(start, -WEEKS * 7))}>
-      ← Avant
-    </button>
-    <button type="button" class="btn ghost" onclick={() => (start = mondayOf(today()))}>
-      Aujourd'hui
-    </button>
-    <button type="button" class="btn ghost" onclick={() => (start = addDays(start, WEEKS * 7))}>
-      Après →
-    </button>
-  </div>
 </header>
+
+<div class="pager" role="group" aria-label="Période affichée">
+  <button type="button" class="btn ghost" onclick={() => (start = addDays(start, -WEEKS * 7))}>
+    ← Avant
+  </button>
+  <button type="button" class="btn ghost" onclick={() => (start = mondayOf(today()))}>
+    Aujourd'hui
+  </button>
+  <button type="button" class="btn ghost" onclick={() => (start = addDays(start, WEEKS * 7))}>
+    Après →
+  </button>
+  <button
+    type="button"
+    class="btn"
+    disabled={busy || !loaded || to < todayDate}
+    onclick={() => {
+      autofillResult = null;
+      actionError = null;
+      useEndDate = false;
+      endDate = to;
+      confirmAutofill = true;
+    }}
+  >
+    Compléter automatiquement
+  </button>
+  <button
+    type="button"
+    class="btn danger"
+    disabled={busy || !loaded || windowSlots === 0}
+    onclick={() => {
+      autofillResult = null;
+      actionError = null;
+      clearUseEnd = false;
+      clearEnd = to;
+      confirmClear = true;
+    }}
+  >
+    Vider la période
+  </button>
+</div>
+
+<!-- Floating, so that showing or hiding a message never moves the calendar -->
+{#if autofillResult}
+  <p class="toast" role="status">
+    {autofillResult}
+    <button type="button" class="link" onclick={() => (autofillResult = null)}>Fermer</button>
+  </p>
+{:else if actionError && !selected}
+  <p class="toast" role="alert">
+    {actionError}
+    <button type="button" class="link" onclick={() => (actionError = null)}>Fermer</button>
+  </p>
+{/if}
+
+<ConfirmDialog
+  bind:open={confirmClear}
+  title="Vider la planification ?"
+  confirmLabel="Vider la période"
+  confirmDisabled={clearRangeError !== null || clearCount === null}
+  {busy}
+  onconfirm={clearPeriod}
+>
+  <p>
+    Les parcours programmés sur la période {formatPeriod(from, clearTo)} ({DISCIPLINE_LABELS[
+      discipline
+    ]}) vont être retirés de la planification.
+  </p>
+  <div class="until">
+    <label class="until-check">
+      <input type="checkbox" bind:checked={clearUseEnd} />
+      Vider jusqu'au
+    </label>
+    <input
+      type="date"
+      class="until-date"
+      bind:value={clearEnd}
+      disabled={!clearUseEnd}
+      min={todayDate}
+      max={addDays(from, MAX_FILL_DAYS)}
+      aria-label="Date de fin du vidage"
+    />
+  </div>
+  {#if clearRangeError}<p class="error" role="alert">{clearRangeError}</p>{/if}
+  {#if clearCountError}
+    <p class="error" role="alert">{clearCountError}</p>
+  {:else if clearCount !== null}
+    <p>
+      <strong>{clearCount} parcours seront retirés.</strong>
+      Cette action est définitive : il faudra les reprogrammer à la main ou avec « Compléter automatiquement
+      ».
+    </p>
+  {:else if !clearRangeError}
+    <p class="muted" aria-live="polite">Calcul du nombre de parcours…</p>
+  {/if}
+  <p>Les sorties passées ne sont pas modifiées.</p>
+</ConfirmDialog>
+
+<ConfirmDialog
+  bind:open={confirmAutofill}
+  title="Compléter automatiquement ?"
+  confirmLabel="Compléter"
+  confirmDisabled={autofillRangeError !== null}
+  {busy}
+  onconfirm={autofill}
+>
+  <p>
+    Les créneaux vides de la période {formatPeriod(from, autofillTo)} ({DISCIPLINE_LABELS[
+      discipline
+    ]}) seront remplis avec les parcours adaptés à chaque créneau : d'abord ceux jamais programmés,
+    puis ceux programmés le plus anciennement.
+  </p>
+  <div class="until">
+    <label class="until-check">
+      <input type="checkbox" bind:checked={useEndDate} />
+      Compléter jusqu'au
+    </label>
+    <input
+      type="date"
+      class="until-date"
+      bind:value={endDate}
+      disabled={!useEndDate}
+      min={todayDate}
+      max={addDays(from, MAX_FILL_DAYS)}
+      aria-label="Date de fin du remplissage"
+    />
+  </div>
+  {#if autofillRangeError}<p class="error" role="alert">{autofillRangeError}</p>{/if}
+
+  {#if previewError}
+    <p class="error" role="alert">{previewError}</p>
+  {:else if preview}
+    {@const rows = preview.slots.filter((r) => r.empty > 0)}
+    {@const repeats = rows.some((r) => r.empty > r.routes)}
+    {#if rows.length === 0}
+      <p>Aucun créneau vide à remplir sur cette période.</p>
+    {:else}
+      <table class="preview">
+        <caption>Parcours disponibles par type de créneau</caption>
+        <thead>
+          <tr>
+            <th scope="col">Type</th>
+            <th scope="col" class="n">Parcours</th>
+            <th scope="col" class="n">À remplir</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each rows as r (r.slot)}
+            <tr class:repeat={r.empty > r.routes}>
+              <th scope="row"><span class="tag slot slot-{r.slot}">{SLOT_LABELS[r.slot]}</span></th>
+              <td class="n">{r.routes}</td>
+              <td class="n">{r.empty}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+      {#if repeats}
+        <p class="muted">
+          Contour pointillé : plus de créneaux à remplir que de parcours, certains reviendront.
+        </p>
+      {/if}
+    {/if}
+  {:else if !autofillRangeError}
+    <p class="muted" aria-live="polite">Calcul des parcours disponibles…</p>
+  {/if}
+  <p>Les parcours déjà choisis et les dates passées ne sont pas modifiés.</p>
+</ConfirmDialog>
 
 {#if loadError}
   <p class="notice" role="alert">{loadError}</p>
@@ -203,7 +468,7 @@
         </div>
         {#each w.cells as cell (cell.day)}
           {@const groupRide = byDate.get(cell.date)}
-          {@const used = new Set(groupRide?.routes.map((r) => r.slot))}
+          {@const bySlot = new Map(groupRide?.routes.map((r) => [r.slot, r.route]))}
           <button
             type="button"
             class="cell"
@@ -216,18 +481,29 @@
               {GROUP_RIDE_DAY_LABELS[cell.day]}
               <span class="date">{formatShortDate(cell.date)}</span>
             </span>
-            {#each groupRide?.routes ?? [] as { slot, route } (slot)}
-              <span class="item">
-                <span class="tag slot slot-{slot}">{LENGTH_LABELS[slotLength(slot)]}</span>
-                <span class="text">
-                  <strong>{route.name}</strong>
-                  <span>{formatKm(route.distanceM)} · {formatMeters(route.elevationGainM)}</span>
+            <!-- Always two rows of the same height, filled or not: the layout never shifts -->
+            {#each GROUP_RIDE_SLOTS[cell.day] as slot (slot)}
+              {@const route = bySlot.get(slot)}
+              {#if route}
+                <span class="item">
+                  <span class="tag slot slot-{slot}">{LENGTH_LABELS[slotLength(slot)]}</span>
+                  <span class="text">
+                    <strong>{route.name}</strong>
+                    <span>{formatKm(route.distanceM)} · {formatMeters(route.elevationGainM)}</span>
+                  </span>
                 </span>
-              </span>
+              {:else if cell.date >= todayDate}
+                <span class="item add">
+                  <span class="tag slot slot-{slot}">{LENGTH_LABELS[slotLength(slot)]}</span>
+                  <span class="text"><strong>+ Ajouter un parcours</strong></span>
+                </span>
+              {:else}
+                <span class="item none">
+                  <span class="tag slot slot-{slot}">{LENGTH_LABELS[slotLength(slot)]}</span>
+                  <span class="text">Aucun parcours</span>
+                </span>
+              {/if}
             {/each}
-            {#if used.size < GROUP_RIDE_SLOTS[cell.day].length && cell.date >= todayDate}
-              <span class="add">+ Ajouter un parcours</span>
-            {/if}
           </button>
         {/each}
       </div>
@@ -258,7 +534,7 @@
     justify-content: space-between;
     align-items: flex-end;
     gap: 16px;
-    margin-bottom: 22px;
+    margin-bottom: 16px;
   }
   .kicker {
     font-weight: 700;
@@ -299,13 +575,110 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+    margin-bottom: 22px;
   }
   .notice {
+    margin: 0 0 16px;
     padding: 12px 16px;
     border-radius: 16px;
     background: #fff;
     border: 2px dashed var(--bleu-profond);
     font-weight: 700;
+  }
+  .until {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin: 12px 0;
+  }
+  .until-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .until-check input {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--bleu-profond);
+  }
+  .until-date {
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 20px;
+    border: 1px solid var(--bleu-clair);
+    font: inherit;
+    color: inherit;
+    background: #fff;
+  }
+  .until-date:disabled {
+    opacity: 0.5;
+  }
+  .preview {
+    width: 100%;
+    margin: 12px 0;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .preview caption {
+    text-align: left;
+    font-weight: 700;
+    padding-bottom: 6px;
+  }
+  .preview th,
+  .preview td {
+    padding: 6px 4px;
+    text-align: left;
+    border-top: 1px solid var(--voile);
+    font-weight: 400;
+  }
+  .preview thead th {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    border-top: 0;
+  }
+  .preview .n {
+    text-align: right;
+  }
+  /* A route that will come back often (or a slot with no route at all): bold, dashed outline */
+  .preview tr.repeat td {
+    font-weight: 700;
+  }
+  .preview tr.repeat td:last-child {
+    border: 1.5px dashed var(--bleu-profond);
+    border-radius: 8px;
+  }
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    max-width: min(640px, calc(100vw - 32px));
+    margin: 0;
+    padding: 12px 16px;
+    border-radius: 16px;
+    background: #fff;
+    border: 2px dashed var(--bleu-profond);
+    font-weight: 700;
+  }
+  .toast .link {
+    flex-shrink: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+    min-height: 44px;
   }
   .calendar {
     background: #fff;
@@ -371,6 +744,8 @@
     display: flex;
     align-items: center;
     gap: 10px;
+    height: 52px;
+    box-sizing: border-box;
     padding: 6px 8px;
     border-radius: 10px;
     background: var(--voile);
@@ -395,13 +770,13 @@
     border: 1.5px var(--slot-line, solid) var(--slot-border);
     flex-shrink: 0;
   }
-  .add {
-    padding: 10px;
-    border-radius: 10px;
+  .item.add {
+    background: none;
     border: 1.5px dashed var(--bleu-clair);
-    font-size: 13px;
-    font-weight: 700;
-    text-align: center;
+  }
+  .item.none {
+    background: none;
+    opacity: 0.55;
   }
   /* Mobile: one card per week, the two rides stacked, each labelled with its day */
   @media (max-width: 800px) {
@@ -434,7 +809,10 @@
     }
     .item {
       background: none;
-      padding: 0;
+      padding: 0 8px 0 0;
+    }
+    .item.add {
+      padding: 0 8px;
     }
     .date {
       text-transform: none;
