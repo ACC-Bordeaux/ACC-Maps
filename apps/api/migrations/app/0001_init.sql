@@ -1,5 +1,5 @@
 -- Initial migration: application metadata table.
--- The real tables (routes, outings…) come with the data model.
+-- The real tables (routes, group rides…) come with the data model.
 CREATE TABLE app_meta (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL

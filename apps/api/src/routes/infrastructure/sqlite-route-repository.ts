@@ -9,9 +9,10 @@ import type {
   Slot,
 } from '@accmaps/shared';
 import type { Db } from '../../db.js';
+import { RouteInUseError } from '../domain/errors.js';
 import type { NewRoute, RouteRepository } from '../application/ports.js';
 
-interface Row {
+export interface Row {
   id: number;
   name: string;
   discipline: Discipline;
@@ -32,10 +33,10 @@ interface Row {
   updated_at: string;
 }
 
-const LIST_COLUMNS =
+export const LIST_COLUMNS =
   'id, name, discipline, slots, file_name, distance_m, elevation_gain_m, relief, thumb, created_at';
 
-const toSummary = (r: Row): RouteSummary => ({
+export const toSummary = (r: Row): RouteSummary => ({
   id: r.id,
   name: r.name,
   discipline: r.discipline,
@@ -131,7 +132,14 @@ export class SqliteRouteRepository implements RouteRepository {
     const row = this.db.prepare('SELECT file_key FROM routes WHERE id = ?').get(id) as
       { file_key: string } | undefined;
     if (!row) return undefined;
-    this.db.prepare('DELETE FROM routes WHERE id = ?').run(id);
+    try {
+      this.db.prepare('DELETE FROM routes WHERE id = ?').run(id);
+    } catch (err) {
+      // group_ride_routes references the route with ON DELETE RESTRICT (reported as a trigger constraint)
+      if ((err as Error).message.includes('FOREIGN KEY constraint failed'))
+        throw new RouteInUseError();
+      throw err;
+    }
     return row.file_key;
   }
 

@@ -163,8 +163,8 @@ export function suggestSlots(distanceM: number): Slot[] {
   const km = distanceM / 1000;
   if (km < 50) return ['wed_short'];
   if (km < 70) return ['wed_long'];
-  if (km < 90) return ['weekend_short'];
-  if (km <= 130) return ['weekend_long'];
+  if (km < 90) return ['sat_short', 'sun_short'];
+  if (km <= 130) return ['sat_long', 'sun_long'];
   return [];
 }
 

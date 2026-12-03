@@ -2,7 +2,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { HealthResponse } from '@accmaps/shared';
+import type { HealthResponse, IsoDate } from '@accmaps/shared';
 import type { Config } from './config.js';
 import type { Db } from './db.js';
 import { createRouteService } from './routes/application/route-service.js';
@@ -11,11 +11,23 @@ import { SqliteRouteRepository } from './routes/infrastructure/sqlite-route-repo
 import { createAuth } from './auth/auth.js';
 import { authRoutes, createSessionGuard } from './auth/http.js';
 import { routeEndpoints } from './routes/http/endpoints.js';
+import { createGroupRideService } from './group-rides/application/group-ride-service.js';
+import { SqliteGroupRideRepository } from './group-rides/infrastructure/sqlite-group-ride-repository.js';
+import { groupRideEndpoints } from './group-rides/http/endpoints.js';
+
+/** Today's date (`YYYY-MM-DD`) in the club's time zone, whatever the server's. */
+const clubToday = (): IsoDate =>
+  new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris' }).format(new Date());
 
 export const VERSION = process.env.APP_VERSION ?? 'dev';
 
 /** `db`: application database (routes). `authDb`: authentication database, separate. */
-export async function buildApp(config: Config, db: Db, authDb: Db): Promise<FastifyInstance> {
+export async function buildApp(
+  config: Config,
+  db: Db,
+  authDb: Db,
+  opts: { today?: () => IsoDate } = {},
+): Promise<FastifyInstance> {
   const app = Fastify({
     logger: config.NODE_ENV === 'test' ? false : { level: config.LOG_LEVEL },
     // Behind Nginx Proxy Manager: trust X-Forwarded-*
@@ -42,9 +54,14 @@ export async function buildApp(config: Config, db: Db, authDb: Db): Promise<Fast
   });
   const auth = createAuth(config, authDb);
   await app.register(authRoutes, { auth });
-  await app.register(routeEndpoints, {
-    service: routes,
-    guard: createSessionGuard(auth, config),
+  const guard = createSessionGuard(auth, config);
+  await app.register(routeEndpoints, { service: routes, guard });
+  await app.register(groupRideEndpoints, {
+    service: createGroupRideService({
+      repo: new SqliteGroupRideRepository(db),
+      today: opts.today ?? clubToday,
+    }),
+    guard,
   });
 
   const webDist = config.WEB_DIST ? resolve(config.WEB_DIST) : undefined;

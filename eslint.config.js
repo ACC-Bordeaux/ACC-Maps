@@ -12,7 +12,7 @@ export default ts.config(
   { files: ['**/*.svelte'], languageOptions: { parserOptions: { parser: ts.parser } } },
   // API architecture: dependencies point inwards (domain <- application <- infrastructure/http)
   {
-    files: ['apps/api/src/routes/domain/**/*.ts'],
+    files: ['apps/api/src/routes/domain/**/*.ts', 'apps/api/src/group-rides/domain/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -32,7 +32,10 @@ export default ts.config(
     },
   },
   {
-    files: ['apps/api/src/routes/application/**/*.ts'],
+    files: [
+      'apps/api/src/routes/application/**/*.ts',
+      'apps/api/src/group-rides/application/**/*.ts',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',

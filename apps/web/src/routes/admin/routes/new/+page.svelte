@@ -1,13 +1,18 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
   import type { Discipline, GpxAnalysis, Slot } from '@accmaps/shared';
   import { analyseGpx, ApiRequestError, createRoute } from '../../../../lib/api.js';
+  import { parsePlanningContext, planningQuery } from '../../../../lib/planning.js';
   import RouteMetaForm from '../../../../lib/RouteMetaForm.svelte';
   import RoutePreview from '../../../../lib/RoutePreview.svelte';
   import RouteStats from '../../../../lib/RouteStats.svelte';
 
   const MAX_BYTES = 10 * 1024 * 1024;
+
+  // Coming from the planning panel: the new route goes back to the slot it was created for
+  const planning = parsePlanningContext(page.url.searchParams);
 
   let file = $state<File | null>(null);
   let analysis = $state<GpxAnalysis | null>(null);
@@ -16,7 +21,7 @@
   let dragging = $state(false);
 
   let name = $state('');
-  let discipline = $state<Discipline>('road');
+  let discipline = $state<Discipline>(planning?.discipline ?? 'road');
   let slots = $state<Slot[]>([]);
   let suggested = $state<Slot[]>([]);
 
@@ -40,8 +45,9 @@
       file = f;
       analysis = a;
       name = a.suggestions.name;
-      discipline = a.suggestions.discipline ?? 'road'; // guessed from the file name, otherwise road
-      slots = [...a.suggestions.slots];
+      // Guessed from the file name, otherwise road; a calendar's own discipline wins
+      discipline = planning?.discipline ?? a.suggestions.discipline ?? 'road';
+      slots = [...new Set([...a.suggestions.slots, ...(planning ? [planning.slot] : [])])];
       suggested = a.suggestions.slots;
     } catch (e) {
       // Keep the previous file, if any: an error does not clear the form
@@ -60,8 +66,19 @@
     if (!file || !analysis || name.trim() === '') return;
     saving = true;
     try {
-      await createRoute(file, { name: name.trim(), discipline, slots });
-      await goto(resolve('/admin/routes'));
+      const created = await createRoute(file, {
+        name: name.trim(),
+        discipline: planning?.discipline ?? discipline,
+        slots,
+      });
+      if (planning) {
+        // Back to the planning, with the new route chosen for the slot
+        const query = planningQuery(planning, created.id);
+        // eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() + query string
+        await goto(`${resolve('/admin/planification')}${query}`);
+      } else {
+        await goto(resolve('/admin/routes'));
+      }
     } catch (err) {
       if (err instanceof ApiRequestError && err.body?.code === 'duplicate') {
         duplicateId = err.body.existingId ?? null;
@@ -78,7 +95,14 @@
 
 <svelte:head><title>Ajouter un parcours · Espace admin ACC</title></svelte:head>
 
-<a class="back" href={resolve('/admin/routes')}>← Bibliothèque des parcours</a>
+{#if planning}
+  <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() + query string -->
+  <a class="back" href={resolve('/admin/planification') + planningQuery(planning)}>
+    ← Planification
+  </a>
+{:else}
+  <a class="back" href={resolve('/admin/routes')}>← Bibliothèque des parcours</a>
+{/if}
 <h1 class="page-title">Ajouter un parcours</h1>
 
 <div class="layout">
@@ -164,6 +188,7 @@
         bind:name
         bind:discipline
         bind:slots
+        lockedDiscipline={planning?.discipline}
         {suggested}
         hint="(suggéré d'après la distance, modifiable)"
         {nameMissing}

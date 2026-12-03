@@ -1,0 +1,51 @@
+import { SLOT_GROUP_RIDE_DAY, type IsoDate, type GroupRideDay, type Slot } from '@accmaps/shared';
+import { InvalidGroupRideError } from './errors.js';
+
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const DAY_MS = 86_400_000;
+
+/** UTC timestamp of an ISO date, or undefined when the date does not exist. */
+function parse(date: IsoDate): number | undefined {
+  const m = ISO_DATE.exec(date);
+  if (!m) return undefined;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  // Date.UTC rolls 2027-02-31 over to March: compare to detect it
+  if (t.getUTCFullYear() !== y || t.getUTCMonth() !== mo - 1 || t.getUTCDate() !== d) {
+    return undefined;
+  }
+  return t.getTime();
+}
+
+/** True when `date` is a valid ISO calendar date. */
+export const isValidDate = (date: IsoDate) => parse(date) !== undefined;
+
+function mustParse(date: IsoDate): number {
+  const t = parse(date);
+  if (t === undefined) throw new InvalidGroupRideError('Date invalide.');
+  return t;
+}
+
+/** Whole days from `a` to `b` (negative when `b` is earlier). */
+export const daysBetween = (a: IsoDate, b: IsoDate) =>
+  Math.round((mustParse(b) - mustParse(a)) / DAY_MS);
+
+export const addDays = (date: IsoDate, n: number): IsoDate =>
+  new Date(mustParse(date) + n * DAY_MS).toISOString().slice(0, 10);
+
+/** Day of the week (0 = Sunday) that each group ride day runs on. */
+const DAY_WEEKDAY: Record<GroupRideDay, number> = { wed: 3, sat: 6, sun: 0 };
+
+const WRONG_DAY: Record<GroupRideDay, string> = {
+  wed: 'Les sorties du mercredi ont lieu un mercredi.',
+  sat: 'Les sorties du samedi ont lieu un samedi.',
+  sun: 'Les sorties du dimanche ont lieu un dimanche.',
+};
+
+/** Validates that `slot` can be scheduled on `date` and returns the group ride day. */
+export function groupRideDayFor(date: IsoDate, slot: Slot): GroupRideDay {
+  const weekday = new Date(mustParse(date)).getUTCDay();
+  const day = SLOT_GROUP_RIDE_DAY[slot];
+  if (weekday !== DAY_WEEKDAY[day]) throw new InvalidGroupRideError(WRONG_DAY[day]);
+  return day;
+}

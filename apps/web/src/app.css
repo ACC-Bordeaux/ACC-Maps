@@ -103,12 +103,14 @@ body {
 
 /*
  * Slot colour codes, within the two-blue brand palette (no third colour):
- * Wednesday = light blue, weekend = deep blue; short = outline, long = filled.
+ * Wednesday = light blue, Saturday = deep blue, Sunday = deep blue with a dashed outline;
+ * short = outline, long = filled.
  */
 .slot {
   --slot-bg: #fff;
   --slot-fg: var(--bleu-profond);
   --slot-border: var(--bleu-profond);
+  --slot-line: solid;
 }
 .slot-wed_short {
   --slot-bg: #fff;
@@ -120,13 +122,25 @@ body {
   --slot-fg: var(--bleu-profond);
   --slot-border: var(--bleu-clair);
 }
-.slot-weekend_short {
+.slot-sat_short {
   --slot-bg: #fff;
   --slot-fg: var(--bleu-profond);
   --slot-border: var(--bleu-profond);
 }
-.slot-weekend_long {
+.slot-sat_long {
   --slot-bg: var(--bleu-profond);
   --slot-fg: #fff;
   --slot-border: var(--bleu-profond);
+}
+.slot-sun_short {
+  --slot-bg: #fff;
+  --slot-fg: var(--bleu-profond);
+  --slot-border: var(--bleu-profond);
+  --slot-line: dashed;
+}
+.slot-sun_long {
+  --slot-bg: var(--bleu-profond);
+  --slot-fg: #fff;
+  --slot-border: var(--bleu-clair);
+  --slot-line: dashed;
 }

@@ -12,6 +12,11 @@
 
   const items = [
     {
+      href: '/admin/planification' as const,
+      label: 'Planification',
+      icon: 'M5.5 5h13a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3.5 10h17M8 3v4M16 3v4',
+    },
+    {
       href: '/admin/routes' as const,
       label: 'Parcours',
       icon: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',

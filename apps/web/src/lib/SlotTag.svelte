@@ -17,7 +17,7 @@
     border-radius: 10px;
     background: var(--slot-bg);
     color: var(--slot-fg);
-    border: 1.5px solid var(--slot-border);
+    border: 1.5px var(--slot-line, solid) var(--slot-border);
     white-space: nowrap;
   }
 </style>
