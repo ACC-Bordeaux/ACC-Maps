@@ -213,14 +213,17 @@
     .shell {
       display: block;
     }
+    /* The blue bar with the signed-in user stays at the top of the screen */
     aside {
       max-width: none;
-      position: relative;
+      position: sticky;
+      top: 0;
+      z-index: 20;
       flex-direction: row;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 14px 16px;
+      padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 14px;
     }
     .brand {
       flex-direction: row;
