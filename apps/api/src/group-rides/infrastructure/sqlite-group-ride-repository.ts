@@ -14,6 +14,7 @@ import {
   toSummary,
   type Row as RouteRow,
 } from '../../routes/infrastructure/sqlite-route-repository.js';
+import type { AutofillCandidate } from '../domain/autofill.js';
 import type { GroupRideRepository, SlotAssignment } from '../application/ports.js';
 
 interface GroupRideRow {
@@ -97,14 +98,52 @@ export class SqliteGroupRideRepository implements GroupRideRepository {
     })();
   }
 
-  routeUsage(): RouteUsage[] {
+  clearRange(discipline: Discipline, from: IsoDate, to: IsoDate): number {
+    return this.db.transaction(() => {
+      const removed = (
+        this.db
+          .prepare(
+            `SELECT COUNT(*) AS n FROM group_ride_routes
+             WHERE group_ride_id IN (
+               SELECT id FROM group_rides WHERE discipline = ? AND date >= ? AND date <= ?)`,
+          )
+          .get(discipline, from, to) as { n: number }
+      ).n;
+      // group_ride_routes rows go with their group ride (ON DELETE CASCADE)
+      this.db
+        .prepare('DELETE FROM group_rides WHERE discipline = ? AND date >= ? AND date <= ?')
+        .run(discipline, from, to);
+      return removed;
+    })();
+  }
+
+  routeUsage(today: IsoDate): RouteUsage[] {
     return this.db
       .prepare(
-        `SELECT orr.route_id AS routeId, MAX(o.date) AS lastDate
+        `SELECT orr.route_id AS routeId, MAX(o.date) AS lastDate,
+                SUM(o.date >= ?) AS upcomingCount
          FROM group_ride_routes orr JOIN group_rides o ON o.id = orr.group_ride_id
          GROUP BY orr.route_id`,
       )
-      .all() as RouteUsage[];
+      .all(today) as RouteUsage[];
+  }
+
+  autofillCandidates(discipline: Discipline): AutofillCandidate[] {
+    const rows = this.db
+      .prepare(
+        `SELECT r.id, r.slots, MAX(o.date) AS lastDate
+         FROM routes r
+         LEFT JOIN group_ride_routes orr ON orr.route_id = r.id
+         LEFT JOIN group_rides o ON o.id = orr.group_ride_id
+         WHERE r.discipline = ?
+         GROUP BY r.id`,
+      )
+      .all(discipline) as { id: number; slots: string; lastDate: IsoDate | null }[];
+    return rows.map((r) => ({
+      id: r.id,
+      slots: JSON.parse(r.slots) as Slot[],
+      lastDate: r.lastDate,
+    }));
   }
 
   routeDiscipline(routeId: number): Discipline | undefined {

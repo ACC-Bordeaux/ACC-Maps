@@ -55,6 +55,8 @@ export interface GroupRideList {
 export interface RouteUsage {
   routeId: number;
   lastDate: IsoDate;
+  /** Slots where the route is scheduled today or later (a route never scheduled has no entry: 0) */
+  upcomingCount: number;
 }
 
 export interface SetGroupRideRouteBody {
@@ -82,4 +84,37 @@ export interface DuplicateGroupRidesResult {
   replaced: number;
   /** Slots left untouched because they already held a route */
   skipped: number;
+}
+
+export interface AutofillGroupRidesBody {
+  discipline: Discipline;
+  from: IsoDate;
+  to: IsoDate;
+}
+
+export interface AutofillGroupRidesResult {
+  /** Empty slots that received a route */
+  filled: number;
+  /** Empty slots left empty because no route of the discipline suits them */
+  unfilled: number;
+}
+
+export interface ClearGroupRidesBody {
+  discipline: Discipline;
+  from: IsoDate;
+  to: IsoDate;
+}
+
+export interface ClearGroupRidesResult {
+  /** Slots emptied (their group rides are deleted along with them) */
+  removed: number;
+}
+
+/** What an automatic fill of a period would work with, slot type by slot type. */
+export interface AutofillPreview {
+  slots: {
+    slot: Slot;
+    /** routes of the discipline that suit the slot */ routes: number;
+    /** empty slots to fill */ empty: number;
+  }[];
 }

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Discipline } from '@accmaps/shared';
+import { planAutofill, emptySlots } from '../src/group-rides/domain/autofill.js';
 import { createGroupRideService } from '../src/group-rides/application/group-ride-service.js';
 import type { GroupRideRepository, SlotAssignment } from '../src/group-rides/application/ports.js';
 import {
@@ -44,6 +45,8 @@ function fakeRepo(routes: Record<number, Discipline>) {
       return { created: items.length, replaced: 0, skipped: 0 };
     },
     routeUsage: () => [],
+    autofillCandidates: () => [],
+    clearRange: () => 0,
     routeDiscipline: (id) => routes[id],
   };
   return { repo, written };
@@ -259,7 +262,7 @@ describe('group rides API', () => {
 
     const usage = await api('/api/admin/group-rides/route-usage');
     expect((usage.json() as { usage: unknown[] }).usage).toEqual(
-      expect.arrayContaining([{ routeId: a, lastDate: '2027-01-10' }]),
+      expect.arrayContaining([{ routeId: a, lastDate: '2027-01-10', upcomingCount: 2 }]),
     );
 
     // clearing the last route removes the group ride
@@ -276,6 +279,69 @@ describe('group rides API', () => {
       url: '/api/admin/group-rides/road/2027-01-06/slots/wed_long',
     });
     expect(again.statusCode).toBe(404);
+  });
+
+  it('autofills the holes of a period without touching manual choices', async () => {
+    const { api, create, put, list } = await setup();
+    const a = await create('Parcours A', 0);
+    const b = await create('Parcours B', 0.1);
+    await put('wed_short', a, '2027-01-06'); // manual choice
+
+    const auto = (payload: object) =>
+      api({ method: 'POST', url: '/api/admin/group-rides/autofill', payload });
+    const res = await auto({ discipline: 'road', from: '2027-01-01', to: '2027-01-31' });
+    expect(res.statusCode).toBe(200);
+    // 4 Wednesdays: the manual one is kept, the 3 others are filled (only wed_short suits a route)
+    expect((res.json() as { filled: number }).filled).toBe(3);
+    const wednesdays = (await list('2027-01-01', '2027-01-31')).map((o) => [
+      o.date,
+      o.routes.map((r) => r.route.id),
+    ]);
+    expect(wednesdays).toEqual([
+      ['2027-01-06', [a]],
+      ['2027-01-13', [b]], // never scheduled first
+      ['2027-01-20', [a]], // then the one scheduled longest ago
+      ['2027-01-27', [b]],
+    ]);
+    // a second run has nothing left to fill that a route suits
+    expect(
+      (
+        (await auto({ discipline: 'road', from: '2027-01-01', to: '2027-01-31' })).json() as {
+          filled: number;
+        }
+      ).filled,
+    ).toBe(0);
+    const preview = await api(
+      '/api/admin/group-rides/autofill-preview?discipline=road&from=2027-01-01&to=2027-01-31',
+    );
+    expect(preview.statusCode).toBe(200);
+    const wedShort = (preview.json() as { slots: { slot: string }[] }).slots.find(
+      (s) => s.slot === 'wed_short',
+    );
+    expect(wedShort).toMatchObject({ routes: 2, empty: 0 });
+    expect((await auto({ discipline: 'road', from: 'bad', to: '2027-01-31' })).statusCode).toBe(
+      400,
+    );
+  });
+
+  it('clears a period from today on, keeping the past and other calendars', async () => {
+    const { api, create, put, list } = await setup('2027-01-08');
+    const a = await create('Parcours A', 0);
+    const gravel = await create('Gravel A', 0.2, 'gravel');
+    await put('wed_short', a, '2027-01-13');
+    await put('wed_short', a, '2027-01-20');
+    await put('wed_short', gravel, '2027-01-13', 'gravel');
+
+    const clear = (payload: object) =>
+      api({ method: 'POST', url: '/api/admin/group-rides/clear', payload });
+    const res = await clear({ discipline: 'road', from: '2027-01-01', to: '2027-01-31' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ removed: 2 });
+    expect(await list('2027-01-01', '2027-01-31')).toEqual([]);
+    expect(await list('2027-01-01', '2027-01-31', 'gravel')).toHaveLength(1);
+    expect((await clear({ discipline: 'road', from: '2027-02-01', to: 'bad' })).statusCode).toBe(
+      400,
+    );
   });
 
   it('keeps one calendar per discipline', async () => {
@@ -389,5 +455,122 @@ describe('group rides API', () => {
 
     await api({ method: 'DELETE', url: '/api/admin/group-rides/road/2020-01-01/slots/wed_short' });
     expect((await api({ method: 'DELETE', url: `/api/admin/routes/${a}` })).statusCode).toBe(204);
+  });
+});
+
+describe('autofill', () => {
+  const week = [
+    { date: '2027-01-06', day: 'wed' as const },
+    { date: '2027-01-09', day: 'sat' as const },
+    { date: '2027-01-10', day: 'sun' as const },
+  ];
+
+  it('lists empty slots in order, skipping taken ones', () => {
+    const slots = emptySlots(week, new Set(['2027-01-06|wed_long']));
+    expect(slots.map((s) => s.slot)).toEqual([
+      'wed_short',
+      'sat_short',
+      'sat_long',
+      'sun_short',
+      'sun_long',
+    ]);
+  });
+
+  it('proposes never-scheduled routes first, then the oldest, matching the slot', () => {
+    const plan = planAutofill(
+      emptySlots(week.slice(0, 1), new Set()),
+      [
+        { id: 1, slots: ['wed_short'], lastDate: '2026-12-01' },
+        { id: 2, slots: ['wed_short'], lastDate: null },
+        { id: 3, slots: ['wed_short'], lastDate: '2026-06-01' },
+        { id: 4, slots: ['sat_long'], lastDate: null }, // wrong slot
+      ],
+      new Set(),
+    );
+    expect(plan.map((p) => [p.slot, p.routeId])).toEqual([['wed_short', 2]]);
+  });
+
+  it('rotates: a route used in the window goes to the back of the queue', () => {
+    const wednesdays = ['2027-01-06', '2027-01-13', '2027-01-20'].map((date) => ({
+      date,
+      day: 'wed' as const,
+    }));
+    const plan = planAutofill(
+      emptySlots(
+        wednesdays,
+        new Set(['2027-01-06|wed_long', '2027-01-13|wed_long', '2027-01-20|wed_long']),
+      ),
+      [
+        { id: 1, slots: ['wed_short'], lastDate: '2026-12-01' },
+        { id: 2, slots: ['wed_short'], lastDate: null },
+      ],
+      new Set(),
+    );
+    expect(plan.map((p) => p.routeId)).toEqual([2, 1, 2]);
+  });
+
+  it('never puts the same route twice on one date and skips slots nobody suits', () => {
+    const plan = planAutofill(
+      emptySlots(week.slice(0, 1), new Set()),
+      [{ id: 1, slots: ['wed_short', 'wed_long'], lastDate: null }],
+      new Set(),
+    );
+    expect(plan).toHaveLength(1);
+    const busy = planAutofill(
+      emptySlots(week.slice(0, 1), new Set()),
+      [{ id: 1, slots: ['wed_short'], lastDate: null }],
+      new Set(['2027-01-06|1']),
+    );
+    expect(busy).toEqual([]);
+  });
+
+  it('service clears no earlier than today and does nothing for a past period', () => {
+    const { repo } = fakeRepo({});
+    const calls: [string, string][] = [];
+    repo.clearRange = (_d, from, to) => (calls.push([from, to]), 3);
+    const service = createGroupRideService({ repo, today: () => '2027-01-06' });
+    expect(service.clearPeriod('road', '2027-01-01', '2027-01-31')).toEqual({ removed: 3 });
+    expect(service.clearPeriod('road', '2026-11-01', '2026-12-31')).toEqual({ removed: 0 });
+    expect(calls).toEqual([['2027-01-06', '2027-01-31']]);
+  });
+
+  it('previews routes available and empty slots per slot type', () => {
+    const { repo } = fakeRepo({});
+    repo.list = () => [];
+    repo.autofillCandidates = () => [
+      { id: 1, slots: ['wed_short', 'wed_long'], lastDate: null },
+      { id: 2, slots: ['wed_short'], lastDate: null },
+    ];
+    const service = createGroupRideService({ repo, today: () => '2027-01-06' });
+    // Two Wednesdays (6th and 13th), no weekend day in 2027-01-06..2027-01-13 except 9th, 10th
+    const { slots } = service.autofillPreview('road', '2027-01-04', '2027-01-13');
+    const by = Object.fromEntries(slots.map((s) => [s.slot, [s.routes, s.empty]]));
+    expect(by).toMatchObject({
+      wed_short: [2, 2],
+      wed_long: [1, 2],
+      sat_short: [0, 1],
+      sun_long: [0, 1],
+    });
+  });
+
+  it('service fills only holes from today on and reports what stayed empty', () => {
+    const { repo, written } = fakeRepo({});
+    repo.list = () => [
+      {
+        discipline: 'road',
+        date: '2027-01-06',
+        day: 'wed',
+        routes: [{ slot: 'wed_short', route: { id: 1 } as never }],
+      },
+    ];
+    repo.autofillCandidates = () => [
+      { id: 1, slots: ['wed_short', 'wed_long'], lastDate: '2027-01-06' },
+      { id: 2, slots: ['wed_long'], lastDate: null },
+    ];
+    const service = createGroupRideService({ repo, today: () => '2027-01-06' });
+    const result = service.autofill('road', '2027-01-04', '2027-01-10');
+    // Wed short is manual (kept); wed long gets route 2; the 4 weekend slots have no candidate
+    expect(written).toEqual([{ date: '2027-01-06', day: 'wed', slot: 'wed_long', routeId: 2 }]);
+    expect(result).toEqual({ filled: 1, unfilled: 4 });
   });
 });
