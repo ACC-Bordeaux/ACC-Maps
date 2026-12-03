@@ -39,11 +39,25 @@
   const savable = $derived(items.filter((i) => i.analysis && i.status !== 'saved'));
   const savedCount = $derived(items.filter((i) => i.status === 'saved').length);
 
+  // The API suggests the same "next number" for every file of the batch (nothing is stored
+  // until saving), so number the suggestions here, after the highest number already handed out.
+  let lastSuggested = 0;
+  function uniqueSuggestedName(suggested: string): string {
+    const m = /^(.*?)(\d+)$/.exec(suggested);
+    if (!m) return suggested;
+    const n = Math.max(Number(m[2]), lastSuggested + 1);
+    lastSuggested = n;
+    return `${m[1]}${String(n).padStart(m[2].length, '0')}`;
+  }
+
   async function add(files: File[], replace = false) {
     const gpx = files.filter(isGpx);
     ignored = files.length - gpx.length;
     // Picking a folder starts a new selection; picking files adds to the current one
-    if (replace && !saving) items = [];
+    if (replace && !saving) {
+      items = [];
+      lastSuggested = 0;
+    }
     // Skip files already in the list (same name and size), e.g. when a folder is picked twice
     const fresh = gpx.filter(
       (f) => !items.some((i) => i.file.name === f.name && i.file.size === f.size),
@@ -74,7 +88,7 @@
       try {
         const a = await analyseGpx(item.file);
         item.analysis = a;
-        item.name = a.suggestions.name;
+        item.name = uniqueSuggestedName(a.suggestions.name);
         item.discipline = a.suggestions.discipline ?? 'road';
         item.slots = [...a.suggestions.slots];
         item.status = 'ready';
