@@ -22,6 +22,8 @@ services:
       SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL:-}
       SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:-}
       SUPERADMIN_NAME: ${SUPERADMIN_NAME:-Super admin}
+      # Slack bot token (optional): without it the Slack integration is off. From the .env at the repository root.
+      SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN:-}
     volumes:
       - ./data-dev:/data # app database (routes) + GPX: versioned, shared
       - ./data-local:/auth # authentication database: local, never versioned

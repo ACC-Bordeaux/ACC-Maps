@@ -17,7 +17,16 @@ import type {
   RouteMeta,
   RouteSummary,
   RouteUsage,
+  GroupRideDay,
+  SaveSlackSettingsBody,
   SetGroupRideRouteBody,
+  SlackChannel,
+  SlackPreview,
+  SlackPreviewBody,
+  SlackSettings,
+  SlackStatus,
+  SlackTestBody,
+  SlackTestResult,
   Slot,
 } from '@accmaps/shared';
 
@@ -136,3 +145,45 @@ export const getAutofillPreview = (discipline: Discipline, from: IsoDate, to: Is
   request<AutofillPreview>(
     `/api/admin/group-rides/autofill-preview?discipline=${discipline}&from=${from}&to=${to}`,
   );
+
+const json = { 'content-type': 'application/json' };
+
+/** Whether the server can talk to Slack, and to which workspace. */
+export const getSlackStatus = () => request<SlackStatus>('/api/admin/slack/status');
+
+/** Public channels of the Slack workspace. */
+export const listSlackChannels = () =>
+  request<{ channels: SlackChannel[] }>('/api/admin/slack/channels').then((r) => r.channels);
+
+/** Settings of every discipline and day (defaults where nothing was saved). */
+export const listSlackSettings = () =>
+  request<{ settings: SlackSettings[] }>('/api/admin/slack/settings').then((r) => r.settings);
+
+export const saveSlackSettings = (
+  discipline: Discipline,
+  day: GroupRideDay,
+  body: SaveSlackSettingsBody,
+) =>
+  request<SlackSettings>(`/api/admin/slack/settings/${discipline}/${day}`, {
+    method: 'PUT',
+    headers: json,
+    body: JSON.stringify(body),
+  });
+
+/** Stops the announcements of a discipline and day. */
+export const clearSlackSettings = (discipline: Discipline, day: GroupRideDay) =>
+  request<null>(`/api/admin/slack/settings/${discipline}/${day}`, { method: 'DELETE' });
+
+export const previewSlackMessage = (body: SlackPreviewBody) =>
+  request<SlackPreview>('/api/admin/slack/preview', {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify(body),
+  });
+
+export const sendSlackTest = (body: SlackTestBody) =>
+  request<SlackTestResult>('/api/admin/slack/test', {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify(body),
+  });

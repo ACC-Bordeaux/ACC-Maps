@@ -14,6 +14,16 @@ import { routeEndpoints } from './routes/http/endpoints.js';
 import { createGpxCheck } from './group-rides/application/gpx-integrity.js';
 import { createGroupRideService } from './group-rides/application/group-ride-service.js';
 import { SqliteGroupRideRepository } from './group-rides/infrastructure/sqlite-group-ride-repository.js';
+import { createSlackService } from './slack/application/slack-service.js';
+import { createSlackDispatcher } from './slack/application/slack-dispatcher.js';
+import type { SlackGateway } from './slack/application/ports.js';
+import { SlackWebGateway } from './slack/infrastructure/slack-web-gateway.js';
+import {
+  SqliteSlackDeliveryLog,
+  SqliteSlackSettingsRepository,
+} from './slack/infrastructure/sqlite-slack-repository.js';
+import { SqliteRouteGpxFiles } from './slack/infrastructure/route-gpx-files.js';
+import { slackEndpoints } from './slack/http/endpoints.js';
 import { groupRideEndpoints } from './group-rides/http/endpoints.js';
 
 /** Today's date (`YYYY-MM-DD`) in the club's time zone, whatever the server's. */
@@ -35,6 +45,32 @@ export function buildGpxCheck(
   });
 }
 
+/** The Slack gateway of the configured bot token, undefined when there is none (integration off). */
+export const slackGatewayFor = (config: Config): SlackGateway | undefined =>
+  config.SLACK_BOT_TOKEN ? new SlackWebGateway(config.SLACK_BOT_TOKEN) : undefined;
+
+/** The automatic Slack announcements, wired to the real database (scheduled by `server.ts`). */
+export function buildSlackDispatch(
+  config: Config,
+  db: Db,
+  log: Parameters<typeof createSlackDispatcher>[0]['log'],
+  opts: { gateway?: SlackGateway; now?: () => Date } = {},
+) {
+  const gateway = opts.gateway ?? slackGatewayFor(config);
+  if (!gateway) return undefined;
+  return createSlackDispatcher({
+    gateway,
+    settings: new SqliteSlackSettingsRepository(db),
+    deliveries: new SqliteSlackDeliveryLog(db),
+    rides: new SqliteGroupRideRepository(db),
+    files: new SqliteRouteGpxFiles(db, new FsGpxStorage(config.GPX_DIR)),
+    now: opts.now ?? (() => new Date()),
+    publicUrl: config.BETTER_AUTH_URL,
+    privateOnly: !config.SLACK_ALLOW_PUBLIC_CHANNELS,
+    log,
+  });
+}
+
 export const VERSION = process.env.APP_VERSION ?? 'dev';
 
 /** `db`: application database (routes). `authDb`: authentication database, separate. */
@@ -42,7 +78,7 @@ export async function buildApp(
   config: Config,
   db: Db,
   authDb: Db,
-  opts: { today?: () => IsoDate } = {},
+  opts: { today?: () => IsoDate; now?: () => Date; slack?: SlackGateway } = {},
 ): Promise<FastifyInstance> {
   const app = Fastify({
     logger: config.NODE_ENV === 'test' ? false : { level: config.LOG_LEVEL },
@@ -76,6 +112,19 @@ export async function buildApp(
     service: createGroupRideService({
       repo: new SqliteGroupRideRepository(db),
       today: opts.today ?? clubToday,
+    }),
+    guard,
+  });
+
+  await app.register(slackEndpoints, {
+    service: createSlackService({
+      gateway: opts.slack ?? slackGatewayFor(config),
+      settings: new SqliteSlackSettingsRepository(db),
+      rides: new SqliteGroupRideRepository(db),
+      files: new SqliteRouteGpxFiles(db, new FsGpxStorage(config.GPX_DIR)),
+      now: opts.now ?? (() => new Date()),
+      publicUrl: config.BETTER_AUTH_URL,
+      privateOnly: !config.SLACK_ALLOW_PUBLIC_CHANNELS,
     }),
     guard,
   });

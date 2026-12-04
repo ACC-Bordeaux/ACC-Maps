@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance, InjectOptions } from 'fastify';
 import { buildApp } from '../src/app.js';
+import type { SlackGateway } from '../src/slack/application/ports.js';
 import { createAuth } from '../src/auth/auth.js';
 import { loadConfig, type Config } from '../src/config.js';
 import { APP_MIGRATIONS_DIR, AUTH_MIGRATIONS_DIR, migrate, openDb, type Db } from '../src/db.js';
@@ -16,7 +17,10 @@ export const ORIGIN = 'http://localhost:3000';
 
 /** Full app (two in-memory SQLite databases, GPX in a temporary folder) and its cleanup function. */
 /** `today` is fixed so that tests do not depend on the real date (group rides before it are read-only). */
-export async function createTestApp(today = '2025-01-01'): Promise<{
+export async function createTestApp(
+  today = '2025-01-01',
+  opts: { slack?: SlackGateway; privateOnly?: boolean } = {},
+): Promise<{
   app: FastifyInstance;
   dir: string;
   close: () => Promise<void>;
@@ -24,12 +28,22 @@ export async function createTestApp(today = '2025-01-01'): Promise<{
   config: Config;
 }> {
   const dir = mkdtempSync(join(tmpdir(), 'accmaps-gpx-'));
-  const config = loadConfig({ NODE_ENV: 'test', DATABASE_PATH: ':memory:', GPX_DIR: dir });
+  const config = loadConfig({
+    NODE_ENV: 'test',
+    DATABASE_PATH: ':memory:',
+    GPX_DIR: dir,
+    // Public channels allowed unless a test asks for the restricted (non production) behaviour
+    SLACK_ALLOW_PUBLIC_CHANNELS: opts.privateOnly ? 'false' : 'true',
+  });
   const db: Db = openDb(':memory:');
   const authDb = openDb(':memory:');
   migrate(db, APP_MIGRATIONS_DIR);
   migrate(authDb, AUTH_MIGRATIONS_DIR);
-  const app = await buildApp(config, db, authDb, { today: () => today });
+  const app = await buildApp(config, db, authDb, {
+    today: () => today,
+    now: () => new Date(`${today}T09:00:00Z`),
+    slack: opts.slack,
+  });
 
   // A mapper account (public sign-up is disabled: go through the "admin" auth instance)
   await createAuth(config, authDb, { allowSignUp: true }).api.signUpEmail({ body: TEST_USER });

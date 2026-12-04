@@ -2,15 +2,9 @@
   import { resolve } from '$app/paths';
   import type { RouteSummary } from '@accmaps/shared';
   import type { Discipline, Relief, Slot } from '@accmaps/shared';
-  import {
-    DISCIPLINES,
-    DISCIPLINE_LABELS,
-    RELIEFS,
-    RELIEF_LABELS,
-    SLOTS,
-    SLOT_LABELS,
-  } from '@accmaps/shared';
+  import { DISCIPLINE_LABELS, RELIEFS, RELIEF_LABELS, SLOTS, SLOT_LABELS } from '@accmaps/shared';
   import { getRouteUsage, listRoutes } from '../../../lib/api.js';
+  import { ENABLED_DISCIPLINES } from '../../../lib/disciplines.js';
   import { formatDate, formatKm, formatMeters } from '../../../lib/format.js';
   import SlotTag from '../../../lib/SlotTag.svelte';
   import TrackPreview from '../../../lib/TrackPreview.svelte';
@@ -106,7 +100,7 @@
     <div class="groups">
       <fieldset>
         <legend>Pratique</legend>
-        {#each DISCIPLINES as d (d)}
+        {#each ENABLED_DISCIPLINES as d (d)}
           <label class="chip">
             <input type="checkbox" value={d} bind:group={disciplines} />
             <span>{DISCIPLINE_LABELS[d]}</span>

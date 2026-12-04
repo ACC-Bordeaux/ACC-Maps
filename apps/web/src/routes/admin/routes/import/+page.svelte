@@ -1,7 +1,8 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import type { Discipline, GpxAnalysis, Slot } from '@accmaps/shared';
-  import { DISCIPLINES, DISCIPLINE_LABELS, SLOTS, SLOT_LABELS } from '@accmaps/shared';
+  import { DISCIPLINE_LABELS, SLOTS, SLOT_LABELS } from '@accmaps/shared';
+  import { ENABLED_DISCIPLINES } from '../../../../lib/disciplines.js';
   import { analyseGpx, ApiRequestError, createRoute } from '../../../../lib/api.js';
   import ImportItemPreview from '../../../../lib/ImportItemPreview.svelte';
   import SlotTag from '../../../../lib/SlotTag.svelte';
@@ -403,7 +404,7 @@
                 disabled={!editable}
                 aria-label="Pratique de {item.file.name}"
               >
-                {#each DISCIPLINES as d (d)}
+                {#each ENABLED_DISCIPLINES as d (d)}
                   <option value={d}>{DISCIPLINE_LABELS[d]}</option>
                 {/each}
               </select>

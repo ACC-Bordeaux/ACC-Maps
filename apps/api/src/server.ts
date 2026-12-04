@@ -1,7 +1,8 @@
 import { loadConfig } from './config.js';
 import { APP_MIGRATIONS_DIR, AUTH_MIGRATIONS_DIR, migrate, openDb } from './db.js';
-import { buildApp, buildGpxCheck } from './app.js';
+import { buildApp, buildGpxCheck, buildSlackDispatch } from './app.js';
 import { scheduleGpxCheck } from './group-rides/infrastructure/gpx-check-job.js';
+import { scheduleSlackDispatch } from './slack/infrastructure/slack-send-job.js';
 import { ensureSuperAdmin } from './auth/bootstrap.js';
 
 const config = loadConfig();
@@ -31,9 +32,29 @@ const stopGpxCheck =
         log: app.log,
       });
 
+// Automatic Slack announcements (only with a bot token)
+const dispatchSlack = buildSlackDispatch(config, db, app.log);
+const stopSlackDispatch =
+  !dispatchSlack || config.SLACK_SEND_CRON === 'off'
+    ? () => undefined
+    : scheduleSlackDispatch({
+        expression: config.SLACK_SEND_CRON,
+        dispatch: dispatchSlack,
+        log: app.log,
+      });
+if (!config.SLACK_BOT_TOKEN) app.log.info('SLACK_BOT_TOKEN not set: Slack integration off');
+else if (config.SLACK_SEND_CRON === 'off')
+  app.log.info('Slack announcements disabled (SLACK_SEND_CRON=off)');
+else
+  app.log.info(
+    { cron: config.SLACK_SEND_CRON, privateChannelsOnly: !config.SLACK_ALLOW_PUBLIC_CHANNELS },
+    'Slack announcements scheduled',
+  );
+
 const shutdown = async (signal: string) => {
   app.log.info({ signal }, 'shutting down');
   stopGpxCheck();
+  stopSlackDispatch();
   await app.close();
   db.close();
   authDb.close();

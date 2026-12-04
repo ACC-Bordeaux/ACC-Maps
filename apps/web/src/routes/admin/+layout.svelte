@@ -45,6 +45,12 @@
       short: 'Ajouter',
       icon: 'M12 5v14M5 12h14',
     },
+    {
+      href: '/admin/slack' as const,
+      label: 'Paramétrage Slack',
+      short: 'Slack',
+      icon: 'M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15 9a3 3 0 0 1 0 6M18 6a7 7 0 0 1 0 12',
+    },
   ];
 </script>
 
@@ -271,7 +277,7 @@
       bottom: 0;
       z-index: 15;
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 0;
       padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
       background: #fff;

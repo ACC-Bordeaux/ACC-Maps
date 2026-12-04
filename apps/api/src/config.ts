@@ -46,6 +46,24 @@ const schema = z
     GPX_CHECK_CRON: optional(
       z.string().refine((v) => v === 'off' || cron.validate(v), 'not a valid cron expression'),
     ),
+    /**
+     * Slack bot token (`xoxb-…`, scopes `channels:read` and `chat:write`). Absent = Slack integration
+     * off: its endpoints answer 503 and nothing is sent. A secret: host `.env` only.
+     */
+    SLACK_BOT_TOKEN: optional(z.string().regex(/^xoxb-/, 'must be a bot token (xoxb-…)')),
+    /**
+     * When the automatic Slack announcements are checked (cron expression, Europe/Paris). The send
+     * moment itself is set per discipline and day by the admins. `off` disables it. Default: every minute.
+     */
+    SLACK_SEND_CRON: optional(
+      z.string().refine((v) => v === 'off' || cron.validate(v), 'not a valid cron expression'),
+    ),
+    /**
+     * Allows public Slack channels. Leave unset everywhere but production (localhost, chaussette): the
+     * announcements are then restricted to private channels, so a test cannot spam a public channel.
+     * NODE_ENV cannot tell: the Docker image runs with NODE_ENV=production on chaussette too.
+     */
+    SLACK_ALLOW_PUBLIC_CHANNELS: optional(z.enum(['true', 'false'])),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
@@ -70,6 +88,8 @@ const schema = z
       c.AUTH_DATABASE_PATH ??
       (c.DATABASE_PATH === ':memory:' ? ':memory:' : join(dirname(c.DATABASE_PATH), 'auth.db')),
     GPX_CHECK_CRON: c.GPX_CHECK_CRON ?? '*/10 * * * *',
+    SLACK_SEND_CRON: c.SLACK_SEND_CRON ?? '* * * * *',
+    SLACK_ALLOW_PUBLIC_CHANNELS: c.SLACK_ALLOW_PUBLIC_CHANNELS === 'true',
     BETTER_AUTH_SECRET: c.BETTER_AUTH_SECRET ?? DEV_AUTH_SECRET,
     BETTER_AUTH_URL: c.BETTER_AUTH_URL ?? DEV_AUTH_URL,
   }));
