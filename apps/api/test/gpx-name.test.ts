@@ -15,15 +15,15 @@ describe('renameGpx', () => {
   it('replaces the metadata and track names', () => {
     const out = renameGpx(
       trk(`<metadata><name>Vieux</name></metadata><trk><name>Vieux</name>${seg}</trk>`),
-      'ACC Samedi 5 12 long',
+      'ACC_05122026_long',
     ).toString();
-    expect(names(out)).toEqual(['ACC Samedi 5 12 long', 'ACC Samedi 5 12 long']);
+    expect(names(out)).toEqual(['ACC_05122026_long', 'ACC_05122026_long']);
     expect(out).toContain('lat="44.8"');
   });
 
   it('adds the names a file lacks, metadata first', () => {
-    const out = renameGpx(trk(`<trk>${seg}</trk>`), 'ACC Samedi 5 12 court').toString();
-    expect(names(out)).toEqual(['ACC Samedi 5 12 court', 'ACC Samedi 5 12 court']);
+    const out = renameGpx(trk(`<trk>${seg}</trk>`), 'ACC_05122026_court').toString();
+    expect(names(out)).toEqual(['ACC_05122026_court', 'ACC_05122026_court']);
     expect(out.indexOf('<metadata>')).toBeLessThan(out.indexOf('<trk>'));
   });
 
@@ -44,9 +44,9 @@ describe('renameGpx', () => {
     const file = readdirSync(dir).find((f) => f.endsWith('.gpx'));
     if (!file) return; // no dev data in this checkout
     const xml = readFileSync(join(dir, file), 'utf8');
-    const out = renameGpx(xml, 'ACC Dimanche 6 12 long').toString();
+    const out = renameGpx(xml, 'ACC_06122026_long').toString();
     expect(pts(out)).toBe(pts(xml));
-    expect(names(out).every((n) => n === 'ACC Dimanche 6 12 long')).toBe(true);
+    expect(names(out).every((n) => n === 'ACC_06122026_long')).toBe(true);
     const before = analyseGpx(xml, 'a.gpx', 'x');
     const after = analyseGpx(out, 'a.gpx', 'x');
     expect(after.distanceM).toBeCloseTo(before.distanceM, 3);

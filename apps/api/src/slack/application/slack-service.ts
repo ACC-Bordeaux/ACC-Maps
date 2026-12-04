@@ -4,7 +4,6 @@ import {
   type Discipline,
   DISCIPLINES,
   GROUP_RIDE_DAYS,
-  GROUP_RIDE_DAY_LABELS,
   type GroupRide,
   type GroupRideDay,
   type IsoDate,
@@ -61,32 +60,15 @@ export function messageContextFor(ride: GroupRide, link: string): MessageContext
   return { date: ride.date, short, long, link };
 }
 
-/** Month abbreviations of the file names: ASCII only (no accent), safe on a Garmin device. */
-const FILE_MONTHS = [
-  'janv.',
-  'fevr.',
-  'mars',
-  'avr.',
-  'mai',
-  'juin',
-  'juil.',
-  'aout',
-  'sept.',
-  'oct.',
-  'nov.',
-  'dec.',
-];
-
 /**
  * The GPX files to attach to the announcement of a group ride, short route first, named like
- * `ACC Samedi 5 dec. long.gpx` (day, day of month, month, length).
+ * `ACC_05122026_long.gpx` (date as DDMMYYYY, then the length): short and easy to read on a bike computer.
  */
 export function attachmentsOf(ride: GroupRide): AttachmentRequest[] {
-  const [, month = '', day = ''] = ride.date.split('-');
-  const when = `${GROUP_RIDE_DAY_LABELS[ride.day]} ${Number(day)} ${FILE_MONTHS[Number(month) - 1]}`;
+  const [year = '', month = '', day = ''] = ride.date.split('-');
   return ride.routes.map(({ slot, route }) => ({
     routeId: route.id,
-    filename: `ACC ${when} ${slot.endsWith('_short') ? 'court' : 'long'}.gpx`,
+    filename: `ACC_${day}${month}${year}_${slot.endsWith('_short') ? 'court' : 'long'}.gpx`,
   }));
 }
 
