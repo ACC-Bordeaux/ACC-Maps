@@ -19,7 +19,7 @@ export const ORIGIN = 'http://localhost:3000';
 /** `today` is fixed so that tests do not depend on the real date (group rides before it are read-only). */
 export async function createTestApp(
   today = '2025-01-01',
-  opts: { slack?: SlackGateway; privateOnly?: boolean } = {},
+  opts: { slack?: SlackGateway; privateOnly?: boolean; env?: Record<string, string> } = {},
 ): Promise<{
   app: FastifyInstance;
   dir: string;
@@ -34,6 +34,7 @@ export async function createTestApp(
     GPX_DIR: dir,
     // Public channels allowed unless a test asks for the restricted (non production) behaviour
     SLACK_ALLOW_PUBLIC_CHANNELS: opts.privateOnly ? 'false' : 'true',
+    ...opts.env,
   });
   const db: Db = openDb(':memory:');
   const authDb = openDb(':memory:');

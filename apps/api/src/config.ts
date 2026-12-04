@@ -64,6 +64,10 @@ const schema = z
      * NODE_ENV cannot tell: the Docker image runs with NODE_ENV=production on chaussette too.
      */
     SLACK_ALLOW_PUBLIC_CHANNELS: optional(z.enum(['true', 'false'])),
+    /** Public API rate limit: requests per minute and per client IP (list and detail). */
+    PUBLIC_API_RATE_LIMIT: z.coerce.number().int().min(1).default(60),
+    /** Same, for GPX downloads (heavier, so stricter). */
+    PUBLIC_API_GPX_RATE_LIMIT: z.coerce.number().int().min(1).default(20),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),

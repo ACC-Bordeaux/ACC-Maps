@@ -1,0 +1,20 @@
+meta {
+  name: Download GPX
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/public/routes/{{routeId}}/gpx
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.headers.content-type: contains application/gpx+xml
+}
+
+docs {
+  The GPX file itself (target of `gpxUrl`). Stricter rate limit: `PUBLIC_API_GPX_RATE_LIMIT` per minute per IP.
+}
