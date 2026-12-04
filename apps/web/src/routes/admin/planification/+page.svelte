@@ -12,7 +12,6 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import {
-    DISCIPLINES,
     DISCIPLINE_LABELS,
     GROUP_RIDE_DAY_LABELS,
     GROUP_RIDE_SLOTS,
@@ -30,6 +29,7 @@
     listRoutes,
     setGroupRideRoute,
   } from '../../../lib/api.js';
+  import { ENABLED_DISCIPLINES } from '../../../lib/disciplines.js';
   import { formatKm, formatMeters } from '../../../lib/format.js';
   import Toast from '../../../lib/Toast.svelte';
   import ConfirmDialog from '../../../lib/ConfirmDialog.svelte';
@@ -279,7 +279,7 @@
     <span class="kicker">{formatPeriod(from, to)}</span>
   </div>
   <div class="tabs" role="group" aria-label="Pratique">
-    {#each DISCIPLINES as d (d)}
+    {#each ENABLED_DISCIPLINES as d (d)}
       <button
         type="button"
         class="tab"

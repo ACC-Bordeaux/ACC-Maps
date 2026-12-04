@@ -1,4 +1,5 @@
-import { DISCIPLINES, SLOTS } from '@accmaps/shared';
+import { SLOTS } from '@accmaps/shared';
+import { ENABLED_DISCIPLINES } from './disciplines.js';
 import type { Discipline, IsoDate, Slot } from '@accmaps/shared';
 
 /**
@@ -21,7 +22,7 @@ export function planningQuery(ctx: PlanningContext, routeId?: number): string {
 export function parsePlanningContext(
   q: Pick<URLSearchParams, 'get'>,
 ): (PlanningContext & { routeId?: number }) | null {
-  const discipline = DISCIPLINES.find((d) => d === q.get('discipline'));
+  const discipline = ENABLED_DISCIPLINES.find((d) => d === q.get('discipline'));
   const slot = SLOTS.find((s) => s === q.get('slot'));
   const date = q.get('date') ?? '';
   if (!discipline || !slot || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;

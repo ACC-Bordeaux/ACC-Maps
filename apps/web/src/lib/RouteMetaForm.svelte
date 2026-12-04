@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Discipline, Slot } from '@accmaps/shared';
-  import { DISCIPLINES, DISCIPLINE_LABELS, SLOTS, SLOT_LABELS } from '@accmaps/shared';
+  import { DISCIPLINE_LABELS, SLOTS, SLOT_LABELS } from '@accmaps/shared';
+  import { ENABLED_DISCIPLINES } from './disciplines.js';
 
   /** The information a mapper enters for members: name, discipline and suitable ride slots. */
   let {
@@ -44,7 +45,7 @@
   <fieldset class="choices">
     <legend>Pratique</legend>
     <div class="row disciplines">
-      {#each DISCIPLINES as d (d)}
+      {#each ENABLED_DISCIPLINES as d (d)}
         <label
           class="chip"
           class:on={discipline === d}
