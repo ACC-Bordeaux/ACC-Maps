@@ -227,17 +227,14 @@ describe('Slack dispatcher', () => {
     const { dispatch, posts, at } = setup();
     at('2027-01-12T17:00:00Z');
     await dispatch();
-    expect(posts[0]!.files).toEqual([
-      'ACC Mercredi 13 janv. court.gpx',
-      'ACC Mercredi 13 janv. long.gpx',
-    ]);
+    expect(posts[0]!.files).toEqual(['ACC_13012027_court.gpx', 'ACC_13012027_long.gpx']);
   });
 
   it('announces without a GPX file that is gone from the disk', async () => {
     const { dispatch, posts, at } = setup({ gone: [2] });
     at('2027-01-12T17:00:00Z');
     expect(await dispatch()).toEqual({ sent: 1, failed: 0 });
-    expect(posts[0]!.files).toEqual(['ACC Mercredi 13 janv. court.gpx']);
+    expect(posts[0]!.files).toEqual(['ACC_13012027_court.gpx']);
   });
 
   it('falls back to the text alone when the app lacks the files scope', async () => {
@@ -387,10 +384,7 @@ describe('Slack service', () => {
     expect(res.channel).toEqual({ id: 'C2', name: 'test' });
     expect(posts[0]!.channel).toBe('C2');
     expect(posts[0]!.text.startsWith('*[Test]*\n')).toBe(true);
-    expect(posts[0]!.files).toEqual([
-      'ACC Mercredi 13 janv. court.gpx',
-      'ACC Mercredi 13 janv. long.gpx',
-    ]); // the next scheduled ride
+    expect(posts[0]!.files).toEqual(['ACC_13012027_court.gpx', 'ACC_13012027_long.gpx']); // the next scheduled ride
     await expect(
       service.sendTest({ discipline: 'road', day: 'wed', channel: 'inconnu', template: TEMPLATE }),
     ).rejects.toThrow(/introuvable/);
@@ -629,7 +623,7 @@ describe('Slack automatic sending on the real database', () => {
     expect(await dispatch()).toEqual({ sent: 0, failed: 0 });
     expect(posts[0]!.text).toContain('Courte : Parcours 006 · 45,3 km · 241 m D+');
     expect(posts[0]!.text).not.toContain('Longue');
-    expect(posts[0]!.files).toEqual(['ACC Mercredi 13 janv. court.gpx']);
+    expect(posts[0]!.files).toEqual(['ACC_13012027_court.gpx']);
     const row = t.db.prepare('SELECT message_ts FROM slack_deliveries').get() as {
       message_ts: string;
     };
