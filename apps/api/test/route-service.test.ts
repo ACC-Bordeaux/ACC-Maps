@@ -22,6 +22,7 @@ function setup(opts: { failCreate?: boolean } = {}) {
       return r && { id: r.id, name: r.meta.name };
     },
     list: () => [],
+    listPage: () => ({ routes: [], total: 0 }),
     get: (id) => rows.find((r) => r.id === id) as unknown as Route | undefined,
     create(data) {
       if (opts.failCreate) throw new Error('database unavailable');

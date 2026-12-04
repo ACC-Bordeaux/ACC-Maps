@@ -1,5 +1,12 @@
 import { createHash } from 'node:crypto';
-import type { GpxAnalysis, Route, RouteDetail, RouteMeta, RouteSummary } from '@accmaps/shared';
+import type {
+  Discipline,
+  GpxAnalysis,
+  Route,
+  RouteDetail,
+  RouteMeta,
+  RouteSummary,
+} from '@accmaps/shared';
 import { analyseGpx, simplify } from '../domain/gpx.js';
 import {
   DuplicateRouteError,
@@ -19,6 +26,11 @@ export interface RouteService {
   analyse(file: GpxFile): GpxAnalysis;
   create(file: GpxFile, meta: RouteMeta): Promise<Route>;
   list(): RouteSummary[];
+  /** One page of the library (1-based `page`), newest first. */
+  listPage(opts: { page: number; pageSize: number; discipline?: Discipline }): {
+    routes: RouteSummary[];
+    total: number;
+  };
   get(id: number): Route;
   /** The route and whether its GPX file is still on the disk. */
   detail(id: number): Promise<RouteDetail>;
@@ -78,6 +90,9 @@ export function createRouteService(deps: {
     },
 
     list: () => repo.list(),
+
+    listPage: ({ page, pageSize, discipline }) =>
+      repo.listPage({ offset: (page - 1) * pageSize, limit: pageSize, discipline }),
 
     get(id) {
       const route = repo.get(id);

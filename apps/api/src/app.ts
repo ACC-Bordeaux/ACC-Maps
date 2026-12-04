@@ -10,6 +10,7 @@ import { FsGpxStorage } from './routes/infrastructure/fs-gpx-storage.js';
 import { SqliteRouteRepository } from './routes/infrastructure/sqlite-route-repository.js';
 import { createAuth } from './auth/auth.js';
 import { authRoutes, createSessionGuard } from './auth/http.js';
+import { publicRouteEndpoints } from './public-routes/http/endpoints.js';
 import { routeEndpoints } from './routes/http/endpoints.js';
 import { createGpxCheck } from './group-rides/application/gpx-integrity.js';
 import { createGroupRideService } from './group-rides/application/group-ride-service.js';
@@ -108,6 +109,13 @@ export async function buildApp(
   await app.register(authRoutes, { auth });
   const guard = createSessionGuard(auth, config);
   await app.register(routeEndpoints, { service: routes, guard });
+  // Public read-only API: open for now, to be restricted to members later (swap the `access` hook)
+  await app.register(publicRouteEndpoints, {
+    service: routes,
+    access: async () => undefined,
+    baseUrl: config.BETTER_AUTH_URL,
+    limits: { default: config.PUBLIC_API_RATE_LIMIT, gpx: config.PUBLIC_API_GPX_RATE_LIMIT },
+  });
   await app.register(groupRideEndpoints, {
     service: createGroupRideService({
       repo: new SqliteGroupRideRepository(db),

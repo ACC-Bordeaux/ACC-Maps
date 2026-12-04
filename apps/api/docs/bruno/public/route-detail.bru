@@ -1,0 +1,21 @@
+meta {
+  name: Route detail
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/public/routes/{{routeId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.id: isNumber
+}
+
+docs {
+  Metadata, simplified track, elevation profile and `gpxUrl` (absolute, built from BETTER_AUTH_URL;
+  null when the GPX file is missing from the disk). 404 for an unknown or non-numeric id.
+}
