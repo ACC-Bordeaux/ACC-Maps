@@ -28,6 +28,7 @@ COPY packages/shared/package.json packages/shared/
 COPY --from=build /app/packages/shared/dist packages/shared/dist
 COPY --from=build /app/apps/api/dist apps/api/dist
 COPY apps/api/migrations apps/api/migrations
+COPY apps/api/docs/openapi.yaml apps/api/docs/openapi.yaml
 COPY --from=build /app/apps/web/build web
 RUN mkdir -p /data && chown node:node /data
 USER node

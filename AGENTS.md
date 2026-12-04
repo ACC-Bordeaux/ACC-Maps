@@ -94,6 +94,14 @@ http/             routes Fastify : lecture de la requête, validation Zod, tradu
 - Boucle : départ et arrivée à moins de 300 m. Sens de l'aller : cap vers le point à ~10 % du parcours (3 km max), rose des vents à 8 directions.
 - `discipline` : devinée depuis le nom de fichier (`..._route_...` → `road`, `gravel`, `vtt` → `mtb`), sinon **`road`** par défaut.
 
+## API publique (lecture seule)
+
+- Module `apps/api/src/public-routes/` (couche `http` seule : elle s'appuie sur `RouteService`, dont `listPage`). **Ouverte à tous pour l'instant, puis réservée aux adhérents** : le contrôle d'accès est le hook `access` passé par `app.ts` (aujourd'hui un no-op) ; pour restreindre, remplacer ce hook par un garde adhérent, sans toucher aux endpoints. Les types sont `PublicRoute*` dans `packages/shared`.
+- Endpoints : `GET /api/public/routes?page&pageSize&discipline` (défaut 20 par page, 100 max, plus récents d'abord ; renvoie `routes`, `page`, `pageSize`, `total`, `totalPages` ; 400 `invalid_query`), `GET /api/public/routes/:id` (métadonnées, tracé, profil et `gpxUrl`, absolu, bâti sur `BETTER_AUTH_URL` ; `null` si le fichier a disparu), `GET /api/public/routes/:id/gpx-link` (`{ url }`, 404 `gpx_missing`) et `GET /api/public/routes/:id/gpx` (le fichier).
+- Le nom d'origine du fichier (`fileName`) n'est jamais exposé.
+- **Documentation OpenAPI** : `apps/api/docs/openapi.yaml` (OpenAPI 3.1, en français, chaque champ documenté), servie par `GET /api/public/openapi.yaml` (lue au démarrage ; copiée dans l'image par le `Dockerfile`). **À mettre à jour avec tout changement d'un endpoint public ou de ses types `PublicRoute*`.** Valider avec `npx @redocly/cli lint apps/api/docs/openapi.yaml`. La collection Bruno (`apps/api/docs/bruno/`) est écrite à la main, séparément.
+- **Limitation de débit** (`@fastify/rate-limit`, par IP, en mémoire donc propre à chaque instance, remise à zéro au redémarrage) : `PUBLIC_API_RATE_LIMIT` (défaut 60/min) pour la liste, le détail et le lien, `PUBLIC_API_GPX_RATE_LIMIT` (défaut 20/min) pour le téléchargement ; au-delà, 429 `rate_limited` avec `Retry-After`. L'IP vient de `X-Forwarded-For` (`trustProxy`) : vérifier que Nginx Proxy Manager écrase l'en-tête reçu.
+
 ## Planification (sorties)
 
 - Module `apps/api/src/group-rides/` (même découpage en couches que `routes/`, mêmes règles ESLint). Tables `group_rides` (une ligne par jour de sortie : `discipline`, `date`, `day`, unique sur `(discipline, date)`) et `group_ride_routes` (`group_ride_id`, `slot`, `route_id`, clé primaire `(group_ride_id, slot)`), migration `0003_group_rides.sql`.

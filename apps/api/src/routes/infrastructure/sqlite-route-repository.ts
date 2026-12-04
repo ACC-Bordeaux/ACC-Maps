@@ -82,6 +82,28 @@ export class SqliteRouteRepository implements RouteRepository {
     return rows.map(toSummary);
   }
 
+  listPage({
+    offset,
+    limit,
+    discipline,
+  }: {
+    offset: number;
+    limit: number;
+    discipline?: Discipline;
+  }) {
+    const where = discipline ? 'WHERE discipline = ?' : '';
+    const params = discipline ? [discipline] : [];
+    const { total } = this.db
+      .prepare(`SELECT COUNT(*) AS total FROM routes ${where}`)
+      .get(...params) as { total: number };
+    const rows = this.db
+      .prepare(
+        `SELECT ${LIST_COLUMNS} FROM routes ${where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+      )
+      .all(...params, limit, offset) as Row[];
+    return { routes: rows.map(toSummary), total };
+  }
+
   get(id: number): Route | undefined {
     const row = this.db.prepare('SELECT * FROM routes WHERE id = ?').get(id) as Row | undefined;
     return row && toRoute(row);

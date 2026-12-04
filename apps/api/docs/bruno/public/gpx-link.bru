@@ -1,0 +1,20 @@
+meta {
+  name: GPX link
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/public/routes/{{routeId}}/gpx-link
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.url: isString
+}
+
+docs {
+  Returns `{ "url": "..." }`. 404 `gpx_missing` when the file is no longer on the disk.
+}

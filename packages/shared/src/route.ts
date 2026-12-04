@@ -121,3 +121,43 @@ export interface ApiError {
   existingId?: number;
   existingName?: string;
 }
+
+/** Public API (read-only, for members): a route without its internal file name. */
+export interface PublicRouteSummary {
+  id: number;
+  name: string;
+  discipline: Discipline;
+  slots: Slot[];
+  distanceM: number;
+  elevationGainM: number | null;
+  relief: Relief | null;
+  /** Track thumbnail (≤ 60 points) */
+  thumb: LatLon[];
+  createdAt: string;
+}
+
+export interface PublicRouteDetail extends PublicRouteSummary {
+  elevationMinM: number | null;
+  elevationMaxM: number | null;
+  outboundDirection: Direction;
+  isLoop: boolean;
+  track: LatLon[];
+  profile: ProfilePoint[];
+  updatedAt: string;
+  /** Absolute download URL of the GPX file; null when the file is missing from the disk. */
+  gpxUrl: string | null;
+}
+
+export interface PublicRoutePage {
+  routes: PublicRouteSummary[];
+  /** 1-based page number */
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+/** What the GPX link endpoint returns. */
+export interface PublicGpxLink {
+  url: string;
+}
