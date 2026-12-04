@@ -1,0 +1,369 @@
+openapi: 3.1.0
+info:
+  title: ACC Maps – API publique
+  version: 0.1.0
+  summary: Bibliothèque de parcours vélo de l'ACC Bordeaux, en lecture seule.
+  description: |
+    Consultation des parcours de la bibliothèque et téléchargement de leur fichier GPX.
+
+    **Accès.** L'API est ouverte à tous pour l'instant ; elle sera réservée aux adhérents plus tard.
+
+    **Limitation de débit.** Par adresse IP, fenêtre d'une minute : 60 requêtes pour la liste, le détail et le lien
+    (`PUBLIC_API_RATE_LIMIT`), 20 pour le téléchargement du fichier (`PUBLIC_API_GPX_RATE_LIMIT`). Au-delà, la réponse
+    est une erreur 429 `rate_limited` avec l'en-tête `Retry-After`. Les réponses portent les en-têtes
+    `x-ratelimit-limit`, `x-ratelimit-remaining` et `x-ratelimit-reset`.
+
+    **Erreurs.** Toujours un objet JSON avec un message lisible en français (`error`) et, selon les cas, un code
+    stable (`code`) sur lequel s'appuyer dans un programme.
+
+    **Dates.** `createdAt` et `updatedAt` sont en UTC au format `AAAA-MM-JJ HH:MM:SS` (pas ISO 8601 : sans `T` ni `Z`).
+
+    **Vocabulaire.** Un « parcours » (`route`) est un fichier GPX de la bibliothèque du club.
+servers:
+  - url: https://accmaps.sassounet.ovh
+    description: DEV (chaussette)
+  - url: http://localhost:3000
+    description: Local (docker compose dev)
+# Public API: no authentication for now (to be restricted to members later)
+security: []
+tags:
+  - name: Parcours
+    description: Bibliothèque de parcours et fichiers GPX.
+paths:
+  /api/public/routes:
+    get:
+      tags: [Parcours]
+      operationId: listRoutes
+      summary: Liste paginée des parcours
+      description: Les parcours les plus récents d'abord (date de création, puis identifiant décroissant).
+      parameters:
+        - name: page
+          in: query
+          description: Numéro de page, à partir de 1. Une page au-delà de la dernière renvoie une liste vide (pas d'erreur).
+          schema: { type: integer, minimum: 1, maximum: 100000, default: 1 }
+        - name: pageSize
+          in: query
+          description: Nombre de parcours par page.
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: discipline
+          in: query
+          description: Ne garde que les parcours de cette pratique.
+          schema: { $ref: '#/components/schemas/Discipline' }
+      responses:
+        '200':
+          description: Une page de parcours.
+          headers:
+            x-ratelimit-limit: { $ref: '#/components/headers/RateLimitLimit' }
+            x-ratelimit-remaining: { $ref: '#/components/headers/RateLimitRemaining' }
+            x-ratelimit-reset: { $ref: '#/components/headers/RateLimitReset' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoutePage' }
+        '400':
+          description: Paramètre invalide (`code` = `invalid_query`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'Too big: expected number to be <=100', code: invalid_query }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/public/routes/{id}:
+    get:
+      tags: [Parcours]
+      operationId: getRoute
+      summary: Détail d'un parcours
+      description: |
+        Métadonnées complètes, tracé simplifié, profil altimétrique et lien du fichier GPX.
+        Le détail reste disponible quand le fichier GPX a disparu du disque : `gpxUrl` vaut alors `null`.
+      parameters:
+        - { $ref: '#/components/parameters/RouteId' }
+      responses:
+        '200':
+          description: Le parcours.
+          headers:
+            x-ratelimit-limit: { $ref: '#/components/headers/RateLimitLimit' }
+            x-ratelimit-remaining: { $ref: '#/components/headers/RateLimitRemaining' }
+            x-ratelimit-reset: { $ref: '#/components/headers/RateLimitReset' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RouteDetail' }
+        '404': { $ref: '#/components/responses/RouteNotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/public/routes/{id}/gpx-link:
+    get:
+      tags: [Parcours]
+      operationId: getRouteGpxLink
+      summary: Lien de téléchargement du fichier GPX
+      description: Renvoie l'URL absolue du fichier, sans le télécharger.
+      parameters:
+        - { $ref: '#/components/parameters/RouteId' }
+      responses:
+        '200':
+          description: Le lien.
+          headers:
+            x-ratelimit-limit: { $ref: '#/components/headers/RateLimitLimit' }
+            x-ratelimit-remaining: { $ref: '#/components/headers/RateLimitRemaining' }
+            x-ratelimit-reset: { $ref: '#/components/headers/RateLimitReset' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GpxLink' }
+        '404':
+          description: Le parcours n'existe pas, ou son fichier GPX a disparu du disque (`code` = `gpx_missing`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                routeNotFound:
+                  { summary: Parcours inconnu, value: { error: 'Parcours introuvable.' } }
+                gpxMissing:
+                  {
+                    summary: Fichier disparu,
+                    value: { error: 'Fichier GPX introuvable.', code: gpx_missing },
+                  }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/public/routes/{id}/gpx:
+    get:
+      tags: [Parcours]
+      operationId: downloadRouteGpx
+      summary: Télécharge le fichier GPX
+      description: |
+        Le fichier d'origine, tel qu'il a été importé. C'est la cible de `gpxUrl`.
+        Limite de débit plus stricte que les autres endpoints (20 par minute par défaut).
+      parameters:
+        - { $ref: '#/components/parameters/RouteId' }
+      responses:
+        '200':
+          description: Le fichier GPX.
+          headers:
+            Content-Disposition:
+              description: Téléchargement (`attachment`) sous le nom d'origine du fichier, en ASCII (`filename`) et en UTF-8 (`filename*`).
+              schema: { type: string }
+              example: attachment; filename="08112026_route_82km_813d.gpx"; filename*=UTF-8''08112026_route_82km_813d.gpx
+            Cache-Control:
+              description: Toujours `private, no-store`.
+              schema: { type: string }
+          content:
+            application/gpx+xml:
+              schema: { type: string, format: binary }
+        '404':
+          description: Le parcours n'existe pas, ou son fichier a disparu du disque (`code` = `gpx_missing`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                routeNotFound:
+                  { summary: Parcours inconnu, value: { error: 'Parcours introuvable.' } }
+                gpxMissing:
+                  {
+                    summary: Fichier disparu,
+                    value: { error: 'Fichier GPX introuvable.', code: gpx_missing },
+                  }
+        '429': { $ref: '#/components/responses/RateLimited' }
+components:
+  parameters:
+    RouteId:
+      name: id
+      in: path
+      required: true
+      description: Identifiant du parcours. Une valeur non numérique donne une 404, comme un parcours inconnu.
+      schema: { type: integer, minimum: 1 }
+      example: 154
+  headers:
+    RateLimitLimit:
+      description: Nombre de requêtes autorisées par fenêtre d'une minute pour cet endpoint.
+      schema: { type: integer }
+    RateLimitRemaining:
+      description: Requêtes restantes dans la fenêtre en cours.
+      schema: { type: integer }
+    RateLimitReset:
+      description: Secondes avant la remise à zéro de la fenêtre.
+      schema: { type: integer }
+  responses:
+    RouteNotFound:
+      description: Le parcours n'existe pas (ou l'identifiant n'est pas un entier positif).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: 'Parcours introuvable.' }
+    RateLimited:
+      description: Trop de requêtes depuis cette adresse IP.
+      headers:
+        Retry-After:
+          description: Secondes à attendre avant de réessayer.
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/RateLimitError' }
+  schemas:
+    Discipline:
+      type: string
+      description: Pratique du parcours. Affichée Route, Gravel ou VTT dans l'interface.
+      enum: [road, gravel, mtb]
+    Slot:
+      type: string
+      description: |
+        Créneau de sortie auquel le parcours convient : jour (`wed` mercredi, `sat` samedi, `sun` dimanche)
+        et longueur (`short` court, `long` long). Les créneaux suggérés à l'import dépendent de la distance.
+      enum: [wed_short, wed_long, sat_short, sat_long, sun_short, sun_long]
+    Relief:
+      type: string
+      description: |
+        Classement du relief d'après le dénivelé positif par kilomètre : moins de 7 m/km `flat` (plat),
+        moins de 18 m/km `hilly` (vallonné), sinon `mountainous` (montagneux).
+      enum: [flat, hilly, mountainous]
+    Direction:
+      type: string
+      description: |
+        Sens de l'aller : direction (rose des vents à 8 points) du départ vers le point situé à environ 10 % du
+        parcours (3 km au plus).
+      enum: [N, NE, E, SE, S, SW, W, NW]
+    LatLon:
+      type: array
+      description: Point du tracé, `[latitude, longitude]` en degrés décimaux (WGS 84).
+      prefixItems:
+        - { type: number, minimum: -90, maximum: 90, description: Latitude }
+        - { type: number, minimum: -180, maximum: 180, description: Longitude }
+      minItems: 2
+      maxItems: 2
+      example: [44.8378, -0.5792]
+    ProfilePoint:
+      type: array
+      description: Point du profil altimétrique, `[distance cumulée en km, altitude en m]`.
+      prefixItems:
+        - type: number
+          minimum: 0
+          description: 'Distance cumulée depuis le départ, en kilomètres'
+        - { type: number, description: 'Altitude, en mètres' }
+      minItems: 2
+      maxItems: 2
+      example: [0.51, 4.4]
+    Timestamp:
+      type: string
+      description: Date et heure UTC au format `AAAA-MM-JJ HH:MM:SS` (pas ISO 8601).
+      pattern: '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$'
+      example: '2026-12-03 10:55:03'
+    RouteSummary:
+      type: object
+      description: Un parcours tel qu'il apparaît dans la liste.
+      required: [id, name, discipline, slots, distanceM, elevationGainM, relief, thumb, createdAt]
+      properties:
+        id: { type: integer, description: Identifiant du parcours., example: 154 }
+        name:
+          {
+            type: string,
+            description: 'Nom du parcours, saisi par le mappeur.',
+            example: Parcours 154,
+          }
+        discipline: { $ref: '#/components/schemas/Discipline' }
+        slots:
+          type: array
+          description: Créneaux auxquels le parcours convient, sans doublon. Peut être vide (parcours hors catégorie).
+          items: { $ref: '#/components/schemas/Slot' }
+          uniqueItems: true
+        distanceM: { type: number, description: 'Distance du tracé, en mètres.', example: 102094 }
+        elevationGainM:
+          type: [number, 'null']
+          description: Dénivelé positif cumulé, en mètres (le bruit sous 3 m est ignoré). `null` si le fichier n'a pas d'altitude.
+          example: 861
+        relief:
+          oneOf: [{ $ref: '#/components/schemas/Relief' }, { type: 'null' }]
+          description: Relief déduit du dénivelé. `null` si le fichier n'a pas d'altitude.
+        thumb:
+          type: array
+          description: Miniature du tracé, 60 points au plus, pour dessiner un aperçu sans télécharger le tracé complet.
+          maxItems: 60
+          items: { $ref: '#/components/schemas/LatLon' }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+    RouteDetail:
+      description: Un parcours complet. Reprend tous les champs de la liste et ajoute ceux ci-dessous.
+      allOf:
+        - { $ref: '#/components/schemas/RouteSummary' }
+        - type: object
+          required:
+            [
+              elevationMinM,
+              elevationMaxM,
+              outboundDirection,
+              isLoop,
+              track,
+              profile,
+              updatedAt,
+              gpxUrl,
+            ]
+          properties:
+            elevationMinM:
+              type: [number, 'null']
+              description: Altitude minimale du tracé, en mètres. `null` sans altitude.
+              example: 4
+            elevationMaxM:
+              type: [number, 'null']
+              description: Altitude maximale du tracé, en mètres. `null` sans altitude.
+              example: 110
+            outboundDirection: { $ref: '#/components/schemas/Direction' }
+            isLoop:
+              type: boolean
+              description: Vrai si le départ et l'arrivée sont à moins de 300 m l'un de l'autre.
+            track:
+              type: array
+              description: "Tracé simplifié, 400 points au plus. Ce n'est pas le fichier GPX : utiliser `gpxUrl` pour celui-ci."
+              maxItems: 400
+              items: { $ref: '#/components/schemas/LatLon' }
+            profile:
+              type: array
+              description: Profil altimétrique rééchantillonné sur 200 points. Vide si le fichier n'a pas d'altitude.
+              maxItems: 200
+              items: { $ref: '#/components/schemas/ProfilePoint' }
+            updatedAt:
+              allOf: [{ $ref: '#/components/schemas/Timestamp' }]
+              description: Dernière modification des informations saisies (nom, pratique, créneaux).
+            gpxUrl:
+              type: [string, 'null']
+              format: uri
+              description: URL absolue de téléchargement du fichier GPX. `null` si le fichier a disparu du disque.
+              example: https://accmaps.sassounet.ovh/api/public/routes/154/gpx
+    RoutePage:
+      type: object
+      description: Une page de la liste des parcours.
+      required: [routes, page, pageSize, total, totalPages]
+      properties:
+        routes:
+          type: array
+          description: Parcours de la page, les plus récents d'abord. Vide au-delà de la dernière page.
+          items: { $ref: '#/components/schemas/RouteSummary' }
+        page: { type: integer, minimum: 1, description: Numéro de la page renvoyée. }
+        pageSize: { type: integer, minimum: 1, maximum: 100, description: Taille de page demandée. }
+        total:
+          type: integer
+          minimum: 0
+          description: Nombre total de parcours correspondant au filtre, toutes pages confondues.
+        totalPages:
+          type: integer
+          minimum: 0
+          description: Nombre de pages (`total` / `pageSize`, arrondi au-dessus). 0 quand il n'y a aucun parcours.
+    GpxLink:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
+          description: URL absolue de téléchargement du fichier GPX.
+          example: https://accmaps.sassounet.ovh/api/public/routes/154/gpx
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, description: 'Message lisible, en français.' }
+        code:
+          type: string
+          description: Code stable à utiliser dans un programme. Absent sur une simple 404 de parcours inconnu.
+          enum: [invalid_query, gpx_missing]
+    RateLimitError:
+      type: object
+      required: [statusCode, error, code, retryAfterSeconds]
+      properties:
+        statusCode: { type: integer, const: 429 }
+        error: { type: string, description: 'Message lisible, en français.' }
+        code: { type: string, const: rate_limited }
+        retryAfterSeconds:
+          type: integer
+          description: Secondes à attendre avant de réessayer (même valeur que l'en-tête `Retry-After`).

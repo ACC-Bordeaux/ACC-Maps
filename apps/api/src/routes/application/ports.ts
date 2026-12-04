@@ -1,4 +1,4 @@
-import type { GpxAnalysis, Route, RouteMeta, RouteSummary } from '@accmaps/shared';
+import type { Discipline, GpxAnalysis, Route, RouteMeta, RouteSummary } from '@accmaps/shared';
 
 /** Ports: what the use cases need, implemented by the infrastructure layer. */
 
@@ -18,6 +18,11 @@ export interface RouteRepository {
   nextNumber(): number;
   findByHash(sha256: string): { id: number; name: string } | undefined;
   list(): RouteSummary[];
+  /** One page of the library (newest first), optionally restricted to a discipline. */
+  listPage(opts: { offset: number; limit: number; discipline?: Discipline }): {
+    routes: RouteSummary[];
+    total: number;
+  };
   get(id: number): Route | undefined;
   create(data: NewRoute): Route;
   /** Updates the mapper-editable information only (never the track). */

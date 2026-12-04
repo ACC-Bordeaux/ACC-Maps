@@ -1,0 +1,36 @@
+meta {
+  name: List routes
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/public/routes?page=1&pageSize=20
+  body: none
+  auth: none
+}
+
+params:query {
+  page: 1
+  pageSize: 20
+  ~discipline: road
+}
+
+assert {
+  res.status: eq 200
+  res.body.routes: isArray
+  res.body.page: eq 1
+}
+
+script:post-response {
+  // Remembers the first route for the other requests
+  const first = res.body.routes && res.body.routes[0];
+  if (first) bru.setEnvVar("routeId", String(first.id));
+}
+
+docs {
+  Paginated library, newest first. `pageSize` 1-100 (default 20).
+  `discipline`: road | gravel | mtb. Invalid values give 400 `invalid_query`.
+  Response: routes, page, pageSize, total, totalPages.
+  Rate limit: `PUBLIC_API_RATE_LIMIT` per minute per IP (429 `rate_limited`, header Retry-After).
+}

@@ -16,7 +16,10 @@ export const ORIGIN = 'http://localhost:3000';
 
 /** Full app (two in-memory SQLite databases, GPX in a temporary folder) and its cleanup function. */
 /** `today` is fixed so that tests do not depend on the real date (group rides before it are read-only). */
-export async function createTestApp(today = '2025-01-01'): Promise<{
+export async function createTestApp(
+  today = '2025-01-01',
+  env: Record<string, string> = {},
+): Promise<{
   app: FastifyInstance;
   dir: string;
   close: () => Promise<void>;
@@ -24,7 +27,7 @@ export async function createTestApp(today = '2025-01-01'): Promise<{
   config: Config;
 }> {
   const dir = mkdtempSync(join(tmpdir(), 'accmaps-gpx-'));
-  const config = loadConfig({ NODE_ENV: 'test', DATABASE_PATH: ':memory:', GPX_DIR: dir });
+  const config = loadConfig({ NODE_ENV: 'test', DATABASE_PATH: ':memory:', GPX_DIR: dir, ...env });
   const db: Db = openDb(':memory:');
   const authDb = openDb(':memory:');
   migrate(db, APP_MIGRATIONS_DIR);

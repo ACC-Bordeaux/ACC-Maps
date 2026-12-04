@@ -46,6 +46,10 @@ const schema = z
     GPX_CHECK_CRON: optional(
       z.string().refine((v) => v === 'off' || cron.validate(v), 'not a valid cron expression'),
     ),
+    /** Public API rate limit: requests per minute and per client IP (list and detail). */
+    PUBLIC_API_RATE_LIMIT: z.coerce.number().int().min(1).default(60),
+    /** Same, for GPX downloads (heavier, so stricter). */
+    PUBLIC_API_GPX_RATE_LIMIT: z.coerce.number().int().min(1).default(20),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
