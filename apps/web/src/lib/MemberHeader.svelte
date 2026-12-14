@@ -30,7 +30,7 @@
   }
 </script>
 
-<header>
+<header class:has-admin={staff}>
   <div class="left">
     {#if back}
       <button type="button" class="back-btn" aria-label="Retour" onclick={goBack}>
@@ -54,33 +54,37 @@
       <span>PARCOURS</span>
     </a>
   </div>
-  <div class="account">
-    <button
-      type="button"
-      class="avatar"
-      aria-label="Compte : {user.name}"
-      aria-expanded={menuOpen}
-      aria-controls="member-menu"
-      onclick={() => (menuOpen = !menuOpen)}
-    >
-      {#if user.image && !photoFailed}
-        <img
-          src={user.image}
-          alt=""
-          referrerpolicy="no-referrer"
-          onerror={() => (photoFailed = true)}
-        />
-      {:else}
-        {initialsOf(user.name)}
-      {/if}
-    </button>
-    {#if menuOpen}
-      <div class="menu" id="member-menu">
-        <span class="who">{user.name}</span>
-        {#if staff}<a href={resolve('/admin')}>Espace admin</a>{/if}
-        <button type="button" onclick={logout}>Se déconnecter</button>
-      </div>
+  <div class="right">
+    {#if staff}
+      <a class="admin-link" href={resolve('/admin')}>Espace admin</a>
     {/if}
+    <div class="account">
+      <button
+        type="button"
+        class="avatar"
+        aria-label="Compte : {user.name}"
+        aria-expanded={menuOpen}
+        aria-controls="member-menu"
+        onclick={() => (menuOpen = !menuOpen)}
+      >
+        {#if user.image && !photoFailed}
+          <img
+            src={user.image}
+            alt=""
+            referrerpolicy="no-referrer"
+            onerror={() => (photoFailed = true)}
+          />
+        {:else}
+          {initialsOf(user.name)}
+        {/if}
+      </button>
+      {#if menuOpen}
+        <div class="menu" id="member-menu">
+          <span class="who">{user.name}</span>
+          <button type="button" onclick={logout}>Se déconnecter</button>
+        </div>
+      {/if}
+    </div>
   </div>
 </header>
 
@@ -131,6 +135,35 @@
     font-size: 13px;
     letter-spacing: 1.5px;
   }
+  .right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  /* The admin team's way into the admin space, next to the account bubble */
+  .admin-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1.5px solid var(--bleu-clair);
+    border-radius: 22px;
+    color: #fff;
+    font-weight: 700;
+    font-size: 14px;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .admin-link:hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
+  /* Narrow phones: the "PARCOURS" label makes room for the admin button */
+  @media (max-width: 480px) {
+    .has-admin .brand span {
+      display: none;
+    }
+  }
   .account {
     position: relative;
   }
@@ -173,7 +206,6 @@
     font-weight: 700;
     font-size: 14px;
   }
-  .menu a,
   .menu button {
     min-height: 44px;
     padding: 0 12px;
@@ -186,10 +218,8 @@
     display: flex;
     align-items: center;
     border-radius: 12px;
-    text-decoration: none;
     cursor: pointer;
   }
-  .menu a:hover,
   .menu button:hover {
     background: var(--voile);
   }
