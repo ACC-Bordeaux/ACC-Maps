@@ -1,4 +1,5 @@
 import { betterAuth } from 'better-auth';
+import { syncMapperRole, type MapperDirectory } from './mappers.js';
 import { fetchClubMember } from './slack-profile.js';
 import type { UserRole } from '@accmaps/shared';
 import type { Config } from '../config.js';
@@ -10,6 +11,7 @@ import type { Db } from '../db.js';
  *   sign-in with the `member` role (no admin access);
  * - the admin team: email + password. No public sign-up: these accounts are created by an administrator
  *   (`npm run user:create`, role `mapper`) or from SUPERADMIN_* at startup, which pass `allowSignUp` and `role`.
+ * A member of the mappers' private Slack channel is promoted to `mapper` at sign-in (`auth/mappers.ts`).
  */
 export type Auth = ReturnType<typeof betterAuth>;
 
@@ -17,7 +19,13 @@ export function createAuth(
   config: Config,
   db: Db,
   /** Administration scripts only: `allowSignUp` opens account creation, `role` sets the created role. */
-  opts: { allowSignUp?: boolean; role?: UserRole } = {},
+  opts: {
+    allowSignUp?: boolean;
+    role?: UserRole;
+    /** The mappers' Slack channel: its members get admin access when they sign in with Slack. */
+    mappers?: MapperDirectory;
+    log?: { warn(obj: object, msg: string): void; info(obj: object, msg: string): void };
+  } = {},
 ): Auth {
   const auth = betterAuth({
     database: db,
@@ -33,9 +41,21 @@ export function createAuth(
     // 'member' by default (Slack sign-in). Administration scripts pass the role they create ('mapper', or
     // 'superadmin' at startup). input: false = never supplied by a client.
     user: { additionalFields: { role: { type: 'string', defaultValue: 'member', input: false } } },
-    databaseHooks: opts.role
-      ? { user: { create: { before: async (user) => ({ data: { ...user, role: opts.role } }) } } }
-      : undefined,
+    databaseHooks: {
+      ...(opts.role
+        ? { user: { create: { before: async (user) => ({ data: { ...user, role: opts.role } }) } } }
+        : {}),
+      // Slack decides who is an admin: checked at each sign-in, before the session exists
+      session: {
+        create: {
+          before: async (session) => {
+            if (opts.mappers) {
+              await syncMapperRole(db, session.userId, opts.mappers, opts.log ?? console);
+            }
+          },
+        },
+      },
+    },
     // Long sessions: members open the app from Slack on their phone
     session: { expiresIn: 60 * 60 * 24 * 30 }, // 30 days
   });

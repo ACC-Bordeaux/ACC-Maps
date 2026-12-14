@@ -57,7 +57,7 @@ npm run lint && npm run typecheck && npm test && npm run build
 
 Espace adhérents : http://localhost:5173/parcours (connexion avec Slack : voir `.env.example`, variables `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_TEAM_ID` ; sans elles, un compte admin ouvre aussi cet espace).
 
-Espace admin : http://localhost:5173/admin (ou `/admin` sur :3000), réservé aux comptes existants : en local, le super admin défini par `SUPERADMIN_*` dans le `.env` (voir ci-dessus). Autres comptes : `npm run user:create -w @accmaps/api -- <email> <nom>` (avec `npm run dev`), ou `docker exec -it accmaps-local node apps/api/dist/cli/create-user.js <email> "<nom>"` (Docker de dev).
+Espace admin : http://localhost:5173/admin (ou `/admin` sur :3000), réservé à l'équipe : les membres du canal Slack privé `mappeurs` (variable `SLACK_MAPPERS_CHANNEL`, l'appli Slack doit y être invitée, scope `groups:read`) y accèdent dès leur connexion avec Slack ; sinon, comptes créés à la main. En local, le super admin défini par `SUPERADMIN_*` dans le `.env` (voir ci-dessus). Autres comptes : `npm run user:create -w @accmaps/api -- <email> <nom>` (avec `npm run dev`), ou `docker exec -it accmaps-local node apps/api/dist/cli/create-user.js <email> "<nom>"` (Docker de dev).
 
 En production, l'API sert aussi le build du front (`WEB_DIST`) : un seul conteneur, pas de CORS.
 

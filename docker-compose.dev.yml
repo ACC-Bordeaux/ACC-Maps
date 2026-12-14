@@ -29,6 +29,8 @@ services:
       SLACK_CLIENT_SECRET: ${SLACK_CLIENT_SECRET:-}
       SLACK_TEAM_ID: ${SLACK_TEAM_ID:-}
       SLACK_WORKSPACE_DOMAIN: ${SLACK_WORKSPACE_DOMAIN:-}
+      # Private channel whose members become admins when they sign in with Slack (default: mappeurs, off = disabled)
+      SLACK_MAPPERS_CHANNEL: ${SLACK_MAPPERS_CHANNEL:-}
     volumes:
       - ./data-dev:/data # app database (routes) + GPX: versioned, shared
       - ./data-local:/auth # authentication database: local, never versioned

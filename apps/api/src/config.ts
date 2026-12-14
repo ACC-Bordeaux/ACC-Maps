@@ -73,6 +73,14 @@ const schema = z
       z.string().refine((v) => v === 'off' || cron.validate(v), 'not a valid cron expression'),
     ),
     /**
+     * Name of the private Slack channel of the mappers (default `mappeurs`): whoever signs in with Slack and
+     * is in it gets admin access, the others stay members. `off` turns it off. Needs `SLACK_BOT_TOKEN` (scope
+     * `groups:read`, app invited to the channel) and the Slack sign-in variables.
+     */
+    SLACK_MAPPERS_CHANNEL: optional(
+      z.string().regex(/^(#?[a-z0-9_-]{1,80}|off)$/, 'a channel name (lowercase), or off'),
+    ),
+    /**
      * Allows public Slack channels. Leave unset everywhere but production (localhost, chaussette): the
      * announcements are then restricted to private channels, so a test cannot spam a public channel.
      * NODE_ENV cannot tell: the Docker image runs with NODE_ENV=production on chaussette too.
@@ -123,6 +131,7 @@ const schema = z
     GPX_CHECK_CRON: c.GPX_CHECK_CRON ?? '*/10 * * * *',
     SLACK_SEND_CRON: c.SLACK_SEND_CRON ?? '* * * * *',
     SLACK_ALLOW_PUBLIC_CHANNELS: c.SLACK_ALLOW_PUBLIC_CHANNELS === 'true',
+    SLACK_MAPPERS_CHANNEL: (c.SLACK_MAPPERS_CHANNEL ?? 'mappeurs').replace(/^#/, ''),
     BETTER_AUTH_SECRET: c.BETTER_AUTH_SECRET ?? DEV_AUTH_SECRET,
     BETTER_AUTH_URL: c.BETTER_AUTH_URL ?? DEV_AUTH_URL,
   }));
