@@ -3,19 +3,15 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import logo from '../../lib/assets/logo-acc.png';
-  import { authClient } from '../../lib/auth-client.js';
+  import { authClient, initialsOf } from '../../lib/auth-client.js';
   let { children, data } = $props();
 
   // Mobile: the signed-in user block hides behind the avatar of the top bar
   let menuOpen = $state(false);
-  const initials = $derived(
-    data.user.name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w: string) => w[0]!.toUpperCase())
-      .join(''),
-  );
+  // The Slack photo replaces the initials; fall back to them if it does not load
+  let photoFailed = $state(false);
+  const photo = $derived(data.user.image && !photoFailed ? data.user.image : null);
+  const initials = $derived(initialsOf(data.user.name));
   $effect(() => {
     void page.url.pathname;
     menuOpen = false;
@@ -68,7 +64,11 @@
       aria-controls="user-menu"
       onclick={() => (menuOpen = !menuOpen)}
     >
-      {initials}
+      {#if photo}
+        <img src={photo} alt="" referrerpolicy="no-referrer" onerror={() => (photoFailed = true)} />
+      {:else}
+        {initials}
+      {/if}
     </button>
     <nav aria-label="Backoffice">
       {#each items as it (it.href)}
@@ -93,8 +93,21 @@
       {/each}
     </nav>
     <div class="user" id="user-menu" class:open={menuOpen}>
-      <span class="who">{data.user.name}</span>
-      <span class="mail">{data.user.email}</span>
+      <div class="identity">
+        {#if photo}
+          <img
+            class="photo"
+            src={photo}
+            alt=""
+            referrerpolicy="no-referrer"
+            onerror={() => (photoFailed = true)}
+          />
+        {/if}
+        <div class="names">
+          <span class="who">{data.user.name}</span>
+          <span class="mail">{data.user.email}</span>
+        </div>
+      </div>
       <a class="member-link" href={resolve('/parcours')}>Espace adhérents</a>
       <button type="button" onclick={logout}>Se déconnecter</button>
     </div>
@@ -167,6 +180,24 @@
     flex-direction: column;
     gap: 4px;
     overflow-wrap: anywhere;
+  }
+  .identity {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .names {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .photo {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    object-fit: cover;
   }
   .who {
     font-weight: 700;
@@ -265,6 +296,14 @@
       font-weight: 700;
       font-size: 14px;
       cursor: pointer;
+      overflow: hidden;
+      padding: 0;
+    }
+    .avatar img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
     }
     .user {
       display: none;
