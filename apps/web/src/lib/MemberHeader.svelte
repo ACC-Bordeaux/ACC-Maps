@@ -10,7 +10,7 @@
     user,
     back,
   }: {
-    user: { name: string; role?: unknown; image?: string | null };
+    user: { name: string; email?: string; role?: unknown; image?: string | null };
     /** Shows a back button: the previous page, or this path when there is no history */
     back?: '/parcours';
   } = $props();
@@ -93,7 +93,21 @@
       </button>
       {#if menuOpen}
         <div class="menu" id="member-menu">
-          <span class="who">{user.name}</span>
+          <div class="identity">
+            {#if user.image && !photoFailed}
+              <img
+                class="photo"
+                src={user.image}
+                alt=""
+                referrerpolicy="no-referrer"
+                onerror={() => (photoFailed = true)}
+              />
+            {/if}
+            <div class="names">
+              <span class="who">{user.name}</span>
+              {#if user.email}<span class="mail">{user.email}</span>{/if}
+            </div>
+          </div>
           {#if pwaInstall.available}
             <button
               type="button"
@@ -214,46 +228,69 @@
     height: 100%;
     object-fit: cover;
   }
+  /* Same look as the signed-in user block of the admin space */
   .menu {
     position: absolute;
     right: 0;
     top: 52px;
     z-index: 20;
     min-width: 220px;
-    padding: 8px;
-    border-radius: 16px;
-    background: #fff;
-    color: var(--bleu-profond);
-    box-shadow: 0 8px 24px rgba(4, 7, 60, 0.18);
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--bleu-profond);
+    color: #fff;
+    border: 1px solid var(--bleu-clair);
+    box-shadow: 0 8px 24px rgb(4 7 60 / 0.3);
     display: flex;
     flex-direction: column;
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+  .identity {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .names {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .photo {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    object-fit: cover;
   }
   .who {
-    padding: 8px 12px;
     font-weight: 700;
-    font-size: 14px;
+    font-size: 13px;
+  }
+  .mail {
+    font-size: 12px;
   }
   .hint {
-    margin: 0;
-    padding: 4px 12px 8px;
-    font-size: 13px;
+    margin: 4px 0 0;
+    font-size: 12px;
     line-height: 1.4;
   }
   .menu button {
+    margin-top: 6px;
+    align-self: flex-start;
     min-height: 44px;
-    padding: 0 12px;
-    border: 0;
+    padding: 0 14px;
+    border-radius: 22px;
+    border: 1px solid var(--bleu-clair);
     background: transparent;
-    color: inherit;
+    color: #fff;
     font: inherit;
-    font-size: 15px;
-    text-align: left;
-    display: flex;
-    align-items: center;
-    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 700;
     cursor: pointer;
   }
   .menu button:hover {
-    background: var(--voile);
+    background: rgba(255, 255, 255, 0.12);
   }
 </style>
