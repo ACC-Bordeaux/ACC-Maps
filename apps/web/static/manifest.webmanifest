@@ -1,0 +1,21 @@
+{
+  "name": "ACC Bordeaux — Parcours",
+  "short_name": "ACC Parcours",
+  "description": "Les parcours et les sorties de l'ACC Bordeaux.",
+  "lang": "fr",
+  "start_url": "/parcours",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#04073C",
+  "theme_color": "#04073C",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
