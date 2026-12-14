@@ -56,6 +56,7 @@
       <img class="logo" src={logo} alt="ACC Bordeaux" width="800" height="428" />
       <span class="space">ESPACE ADMIN</span>
     </div>
+    <a class="member-pill" href={resolve('/parcours')}>Espace adhérents</a>
     <button
       type="button"
       class="avatar"
@@ -237,6 +238,7 @@
     box-sizing: border-box;
   }
   .avatar,
+  .member-pill,
   .lbl-short {
     display: none;
   }
@@ -281,6 +283,34 @@
     }
     .logo {
       height: 30px;
+    }
+    /* Same place as "Espace admin" in the member header: left of the avatar */
+    .member-pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      margin-left: auto;
+      padding: 0 16px;
+      border: 1.5px solid var(--bleu-clair);
+      border-radius: 22px;
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .member-pill:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+    /* Narrow phones: the "ESPACE ADMIN" label makes room for the button */
+    @media (max-width: 480px) {
+      .space {
+        display: none;
+      }
+    }
+    /* The pill replaces the menu entry */
+    .member-link {
+      display: none;
     }
     .avatar {
       display: flex;
