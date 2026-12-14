@@ -1,12 +1,14 @@
 openapi: 3.1.0
 info:
-  title: ACC Maps – API publique
-  version: 0.1.0
-  summary: Bibliothèque de parcours vélo de l'ACC Bordeaux, en lecture seule.
+  title: ACC Maps – API adhérents
+  version: 0.2.0
+  summary: Bibliothèque de parcours vélo et sorties de l'ACC Bordeaux, en lecture seule.
   description: |
-    Consultation des parcours de la bibliothèque et téléchargement de leur fichier GPX.
+    Consultation des parcours de la bibliothèque, des sorties du club et téléchargement des fichiers GPX.
 
-    **Accès.** L'API est ouverte à tous pour l'instant ; elle sera réservée aux adhérents plus tard.
+    **Accès.** Réservée aux adhérents : il faut une session ouverte (cookie `better-auth.session_token`), obtenue
+    par « Se connecter avec Slack » (espace Slack du club uniquement) ou par un compte de l'équipe d'administration.
+    Sans session : 401 `unauthenticated`. Seule cette description (`/api/public/openapi.yaml`) reste lisible sans session.
 
     **Limitation de débit.** Par adresse IP, fenêtre d'une minute : 60 requêtes pour la liste, le détail et le lien
     (`PUBLIC_API_RATE_LIMIT`), 20 pour le téléchargement du fichier (`PUBLIC_API_GPX_RATE_LIMIT`). Au-delà, la réponse
@@ -24,18 +26,22 @@ servers:
     description: DEV (chaussette)
   - url: http://localhost:3000
     description: Local (docker compose dev)
-# Public API: no authentication for now (to be restricted to members later)
-security: []
+security:
+  - cookieAuth: []
 tags:
   - name: Parcours
     description: Bibliothèque de parcours et fichiers GPX.
+  - name: Sorties
+    description: Les sorties du club (la page ouverte depuis le lien posté sur Slack).
 paths:
   /api/public/routes:
     get:
       tags: [Parcours]
       operationId: listRoutes
       summary: Liste paginée des parcours
-      description: Les parcours les plus récents d'abord (date de création, puis identifiant décroissant).
+      description: |
+        Recherche, filtres et tri sont optionnels et se cumulent. Sans `sort`, les parcours les plus récents d'abord
+        (date de création, puis identifiant décroissant).
       parameters:
         - name: page
           in: query
@@ -49,6 +55,50 @@ paths:
           in: query
           description: Ne garde que les parcours de cette pratique.
           schema: { $ref: '#/components/schemas/Discipline' }
+        - name: q
+          in: query
+          description: Recherche dans le nom du parcours (sans tenir compte des accents ni de la casse), ou numéro du parcours (`12` ou `012`).
+          schema: { type: string, maxLength: 100 }
+        - name: relief
+          in: query
+          description: Ne garde que ce relief.
+          schema: { $ref: '#/components/schemas/Relief' }
+        - name: slots
+          in: query
+          description: Créneaux, séparés par des virgules. Garde les parcours qui conviennent à au moins un d'entre eux (OU).
+          schema: { type: string }
+          example: wed_short,sat_short
+        - name: distanceMinKm
+          in: query
+          description: Distance minimale, en km.
+          schema: { type: number, minimum: 0 }
+        - name: distanceMaxKm
+          in: query
+          description: Distance maximale, en km.
+          schema: { type: number, minimum: 0 }
+        - name: gainMinM
+          in: query
+          description: Dénivelé positif minimal, en mètres. Écarte les parcours sans altitude.
+          schema: { type: number, minimum: 0 }
+        - name: gainMaxM
+          in: query
+          description: Dénivelé positif maximal, en mètres. Écarte les parcours sans altitude.
+          schema: { type: number, minimum: 0 }
+        - name: wind
+          in: query
+          description: Direction d'où vient le vent, pour `sort=wind`.
+          schema: { $ref: '#/components/schemas/Direction' }
+        - name: sort
+          in: query
+          description: |
+            Tri. `recent` (défaut), `distance_asc`, `distance_desc`, `gain_asc`, `gain_desc` (les parcours sans altitude en
+            dernier) ou `wind` : face au vent, les parcours qui partent contre le vent d'abord (sans `wind`, distance croissante).
+          schema:
+            {
+              type: string,
+              enum: [recent, distance_asc, distance_desc, gain_asc, gain_desc, wind],
+              default: recent,
+            }
       responses:
         '200':
           description: Une page de parcours.
@@ -65,6 +115,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: 'Too big: expected number to be <=100', code: invalid_query }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '429': { $ref: '#/components/responses/RateLimited' }
   /api/public/routes/{id}:
     get:
@@ -86,6 +137,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/RouteDetail' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/RouteNotFound' }
         '429': { $ref: '#/components/responses/RateLimited' }
   /api/public/routes/{id}/gpx-link:
@@ -126,7 +178,7 @@ paths:
       operationId: downloadRouteGpx
       summary: Télécharge le fichier GPX
       description: |
-        Le fichier d'origine, tel qu'il a été importé. C'est la cible de `gpxUrl`.
+        Le fichier importé. C'est la cible de `gpxUrl`. Il est servi sous un nom neutre (`parcours-012.gpx`) : le nom d'origine reste interne.
         Limite de débit plus stricte que les autres endpoints (20 par minute par défaut).
       parameters:
         - { $ref: '#/components/parameters/RouteId' }
@@ -135,9 +187,9 @@ paths:
           description: Le fichier GPX.
           headers:
             Content-Disposition:
-              description: Téléchargement (`attachment`) sous le nom d'origine du fichier, en ASCII (`filename`) et en UTF-8 (`filename*`).
+              description: Téléchargement (`attachment`) sous le nom `parcours-<numéro sur 3 chiffres>.gpx`.
               schema: { type: string }
-              example: attachment; filename="08112026_route_82km_813d.gpx"; filename*=UTF-8''08112026_route_82km_813d.gpx
+              example: attachment; filename="parcours-012.gpx"; filename*=UTF-8''parcours-012.gpx
             Cache-Control:
               description: Toujours `private, no-store`.
               schema: { type: string }
@@ -158,7 +210,83 @@ paths:
                     value: { error: 'Fichier GPX introuvable.', code: gpx_missing },
                   }
         '429': { $ref: '#/components/responses/RateLimited' }
+  /api/public/group-rides:
+    get:
+      tags: [Sorties]
+      operationId: getProgram
+      summary: Le programme des sorties
+      description: |
+        Les jours de sortie programmés d'une pratique, du plus proche au plus lointain : au plus un parcours court
+        et un parcours long par jour, avec juste de quoi remplir une ligne (nom, distance, dénivelé). Sans
+        `from` ni `to`, de aujourd'hui (heure de Paris) à la fin de l'horizon de planification. Les jours sans
+        parcours n'apparaissent pas. C'est l'écran « Prochaines sorties » ; le détail d'un jour est à
+        `/api/public/group-rides/{discipline}/{date}`.
+      parameters:
+        - name: discipline
+          in: query
+          description: Pratique du calendrier (`road` par défaut).
+          schema: { $ref: '#/components/schemas/Discipline' }
+        - name: from
+          in: query
+          description: Premier jour (`AAAA-MM-JJ`), aujourd'hui par défaut.
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          description: Dernier jour inclus (`AAAA-MM-JJ`), fin de l'horizon de planification par défaut. Au plus 400 jours après `from`.
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Le programme.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Program' }
+        '400':
+          description: Pratique inconnue, date invalide, `from` après `to` ou période trop longue (`code` = `invalid_query`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'Requête invalide.', code: invalid_query }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /api/public/group-rides/{discipline}/{date}:
+    get:
+      tags: [Sorties]
+      operationId: getGroupRide
+      summary: Une sortie du club
+      description: |
+        La sortie d'un jour de roulage d'une pratique : au plus un parcours court et un parcours long, avec leur
+        profil et le lien de leur fichier GPX, et l'annonce Slack (canal et moment). C'est la page du lien
+        `/sorties/<pratique>/<date>` posté sur Slack.
+      parameters:
+        - name: discipline
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/Discipline' }
+        - name: date
+          in: path
+          required: true
+          description: Jour de la sortie (`AAAA-MM-JJ`), un mercredi, un samedi ou un dimanche.
+          schema: { type: string, format: date }
+          example: '2026-12-16'
+      responses:
+        '200':
+          description: La sortie.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GroupRide' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404':
+          description: Rien n'est programmé ce jour-là (jamais programmé, ou vidé depuis), jour sans sortie, date invalide ou pratique inconnue (`code` = `group_ride_not_found`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'Sortie introuvable.', code: group_ride_not_found }
 components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: better-auth.session_token
+      description: Session ouverte par la connexion Slack (adhérents) ou e-mail et mot de passe (équipe d'administration).
   parameters:
     RouteId:
       name: id
@@ -178,6 +306,12 @@ components:
       description: Secondes avant la remise à zéro de la fenêtre.
       schema: { type: integer }
   responses:
+    Unauthenticated:
+      description: Aucune session valide (`code` = `unauthenticated`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: 'Authentification requise.', code: unauthenticated }
     RouteNotFound:
       description: Le parcours n'existe pas (ou l'identifiant n'est pas un entier positif).
       content:
@@ -244,7 +378,19 @@ components:
     RouteSummary:
       type: object
       description: Un parcours tel qu'il apparaît dans la liste.
-      required: [id, name, discipline, slots, distanceM, elevationGainM, relief, thumb, createdAt]
+      required:
+        [
+          id,
+          name,
+          discipline,
+          slots,
+          distanceM,
+          elevationGainM,
+          relief,
+          outboundDirection,
+          thumb,
+          createdAt,
+        ]
       properties:
         id: { type: integer, description: Identifiant du parcours., example: 154 }
         name:
@@ -267,6 +413,9 @@ components:
         relief:
           oneOf: [{ $ref: '#/components/schemas/Relief' }, { type: 'null' }]
           description: Relief déduit du dénivelé. `null` si le fichier n'a pas d'altitude.
+        outboundDirection:
+          allOf: [{ $ref: '#/components/schemas/Direction' }]
+          description: Sens de l'aller, la direction vers laquelle part le parcours (cap vers le point à ~10 % du parcours, 3 km au plus).
         thumb:
           type: array
           description: Miniature du tracé, 60 points au plus, pour dessiner un aperçu sans télécharger le tracé complet.
@@ -282,10 +431,11 @@ components:
             [
               elevationMinM,
               elevationMaxM,
-              outboundDirection,
               isLoop,
               track,
               profile,
+              slopes,
+              climbs,
               updatedAt,
               gpxUrl,
             ]
@@ -298,7 +448,6 @@ components:
               type: [number, 'null']
               description: Altitude maximale du tracé, en mètres. `null` sans altitude.
               example: 110
-            outboundDirection: { $ref: '#/components/schemas/Direction' }
             isLoop:
               type: boolean
               description: Vrai si le départ et l'arrivée sont à moins de 300 m l'un de l'autre.
@@ -312,6 +461,13 @@ components:
               description: Profil altimétrique rééchantillonné sur 200 points. Vide si le fichier n'a pas d'altitude.
               maxItems: 200
               items: { $ref: '#/components/schemas/ProfilePoint' }
+            slopes:
+              oneOf: [{ $ref: '#/components/schemas/Slopes' }, { type: 'null' }]
+              description: Répartition du parcours selon sa pente. `null` sans altitude, ou le temps que le calcul de rattrapage passe sur un ancien parcours.
+            climbs:
+              type: array
+              description: Montées détectées (hypothèse de calcul à valider avec le club, voir AGENTS.md), dans l'ordre du parcours. Vide sans altitude ou sans montée.
+              items: { $ref: '#/components/schemas/Climb' }
             updatedAt:
               allOf: [{ $ref: '#/components/schemas/Timestamp' }]
               description: Dernière modification des informations saisies (nom, pratique, créneaux).
@@ -339,6 +495,127 @@ components:
           type: integer
           minimum: 0
           description: Nombre de pages (`total` / `pageSize`, arrondi au-dessus). 0 quand il n'y a aucun parcours.
+    Slopes:
+      type: object
+      description: Part du parcours (% de la distance) selon la pente, en montée comme en descente. La somme fait 100.
+      required: [below3, from3to6, above6]
+      properties:
+        below3:
+          {
+            type: integer,
+            minimum: 0,
+            maximum: 100,
+            description: 'Pente inférieure à 3 %.',
+            example: 78,
+          }
+        from3to6:
+          { type: integer, minimum: 0, maximum: 100, description: 'Pente de 3 à 6 %.', example: 17 }
+        above6:
+          {
+            type: integer,
+            minimum: 0,
+            maximum: 100,
+            description: 'Pente supérieure à 6 %.',
+            example: 5,
+          }
+    Climb:
+      type: object
+      required: [startKm, lengthKm, gradePercent, gainM, category]
+      properties:
+        startKm: { type: number, description: 'Kilomètre du début de la montée.', example: 9.5 }
+        lengthKm: { type: number, description: 'Longueur, en km.', example: 1.8 }
+        gradePercent: { type: number, description: 'Pente moyenne, en %.', example: 4.1 }
+        gainM: { type: integer, description: 'Dénivelé net gagné, en mètres.', example: 74 }
+        category:
+          type: [integer, 'null']
+          enum: [4, null]
+          description: Catégorie 4 à partir de 80 m de gain net ; les autres catégories ne sont pas définies (`null`).
+    Program:
+      type: object
+      description: Le programme des sorties d'une pratique.
+      required: [discipline, from, to, rides]
+      properties:
+        discipline: { $ref: '#/components/schemas/Discipline' }
+        from: { type: string, format: date, example: '2026-12-12' }
+        to: { type: string, format: date, example: '2027-12-12' }
+        rides:
+          type: array
+          description: Les jours de sortie ayant au moins un parcours, par date croissante.
+          items:
+            type: object
+            required: [date, day, routes]
+            properties:
+              date: { type: string, format: date, example: '2026-12-16' }
+              day:
+                {
+                  type: string,
+                  enum: [wed, sat, sun],
+                  description: 'Jour de la semaine (mercredi, samedi, dimanche).',
+                }
+              routes:
+                type: array
+                description: Un à deux parcours, le court d'abord.
+                minItems: 1
+                maxItems: 2
+                items:
+                  type: object
+                  required: [slot, routeId, name, distanceM, elevationGainM]
+                  properties:
+                    slot: { $ref: '#/components/schemas/Slot' }
+                    routeId: { type: integer, example: 69 }
+                    name: { type: string, example: Parcours 067 }
+                    distanceM: { type: number, description: Distance en mètres., example: 71314 }
+                    elevationGainM:
+                      type: [number, 'null']
+                      description: Dénivelé positif en mètres ; `null` sans altitude.
+                      example: 553
+    GroupRide:
+      type: object
+      description: Une sortie du club.
+      required: [discipline, date, day, routes, announcement]
+      properties:
+        discipline: { $ref: '#/components/schemas/Discipline' }
+        date: { type: string, format: date, example: '2026-12-16' }
+        day:
+          {
+            type: string,
+            enum: [wed, sat, sun],
+            description: 'Jour de la semaine (mercredi, samedi, dimanche).',
+          }
+        routes:
+          type: array
+          description: Un à deux parcours, le court d'abord.
+          minItems: 1
+          maxItems: 2
+          items:
+            type: object
+            required: [slot, route, profile, gpxUrl]
+            properties:
+              slot: { $ref: '#/components/schemas/Slot' }
+              route: { $ref: '#/components/schemas/RouteSummary' }
+              profile:
+                type: array
+                description: Profil altimétrique sur 200 points, pour le mini-graphique. Vide sans altitude.
+                items: { $ref: '#/components/schemas/ProfilePoint' }
+              gpxUrl:
+                type: [string, 'null']
+                format: uri
+                description: URL absolue du fichier GPX. `null` si le fichier a disparu du disque.
+        announcement:
+          type: [object, 'null']
+          description: Annonce Slack de la sortie. `null` si aucun canal n'est paramétré pour cette pratique et ce jour.
+          required: [channelName, publishedAt, scheduledFor]
+          properties:
+            channelName:
+              { type: string, description: 'Nom du canal, sans le `#`.', example: sorties-mercredi }
+            publishedAt:
+              type: [string, 'null']
+              format: date-time
+              description: Instant UTC de la publication, une fois postée ; `null` avant.
+            scheduledFor:
+              type: [string, 'null']
+              description: Moment prévu, heure de Paris (`AAAA-MM-JJTHH:MM`), tant que l'annonce n'est pas partie ; `null` ensuite.
+              example: '2026-12-15T18:00'
     GpxLink:
       type: object
       required: [url]
@@ -356,7 +633,7 @@ components:
         code:
           type: string
           description: Code stable à utiliser dans un programme. Absent sur une simple 404 de parcours inconnu.
-          enum: [invalid_query, gpx_missing]
+          enum: [invalid_query, gpx_missing, unauthenticated, group_ride_not_found]
     RateLimitError:
       type: object
       required: [statusCode, error, code, retryAfterSeconds]

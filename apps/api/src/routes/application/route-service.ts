@@ -2,12 +2,13 @@ import { createHash } from 'node:crypto';
 import type {
   Discipline,
   GpxAnalysis,
+  PublicRouteSummary,
   Route,
   RouteDetail,
   RouteMeta,
   RouteSummary,
 } from '@accmaps/shared';
-import { analyseGpx, simplify } from '../domain/gpx.js';
+import { analyseGpx, simplify, terrainOfGpx } from '../domain/gpx.js';
 import {
   DuplicateRouteError,
   GpxMismatchError,
@@ -31,7 +32,14 @@ export interface RouteService {
     routes: RouteSummary[];
     total: number;
   };
+  /** Whole library for members (filtered and sorted by `searchRoutes`), without internal file names. */
+  listPublic(): PublicRouteSummary[];
   get(id: number): Route;
+  /**
+   * Computes the slopes and climbs of the routes that lack them (imported before they existed),
+   * reading their GPX file. A file that is missing or unreadable is skipped. Returns how many were filled.
+   */
+  backfillTerrain(): Promise<number>;
   /** The route and whether its GPX file is still on the disk. */
   detail(id: number): Promise<RouteDetail>;
   /** Edits name, discipline and slots. The track itself cannot be changed: delete and re-import instead. */
@@ -93,6 +101,23 @@ export function createRouteService(deps: {
 
     listPage: ({ page, pageSize, discipline }) =>
       repo.listPage({ offset: (page - 1) * pageSize, limit: pageSize, discipline }),
+
+    listPublic: () => repo.listPublic(),
+
+    async backfillTerrain() {
+      let filled = 0;
+      for (const { id, fileKey } of repo.listWithoutTerrain()) {
+        try {
+          const terrain = terrainOfGpx((await storage.read(fileKey)).toString('utf8'));
+          if (!terrain) continue;
+          repo.setTerrain(id, terrain.slopes, terrain.climbs);
+          filled++;
+        } catch {
+          // missing or unreadable file: the route simply has no slopes and climbs yet
+        }
+      }
+      return filled;
+    },
 
     get(id) {
       const route = repo.get(id);

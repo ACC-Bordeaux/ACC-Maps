@@ -129,6 +129,7 @@ function memory(initial: StoredSlackSettings[] = []) {
     },
     markSent() {},
     release: (d, date) => void claimed.delete(`${d}/${date}`),
+    find: () => undefined,
   };
   return { settings, deliveries, rows };
 }

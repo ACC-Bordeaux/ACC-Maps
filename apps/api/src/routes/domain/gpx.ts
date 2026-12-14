@@ -11,6 +11,7 @@ import type {
 } from '@accmaps/shared';
 import { DIRECTIONS, DISCIPLINES } from '@accmaps/shared';
 import { GpxError } from './errors.js';
+import { analyseTerrain, type Terrain } from './terrain.js';
 
 interface Pt {
   lat: number;
@@ -183,27 +184,46 @@ export function guessDiscipline(fileName: string): Discipline | null {
   return DISCIPLINES.find((d) => d === found) ?? null;
 }
 
-export function analyseGpx(xml: string, fileName: string, defaultName: string): GpxAnalysis {
-  const pts = readPoints(xml);
-  const coords: LatLon[] = pts.map((p) => [p.lat, p.lon]);
-
+/** Cumulative distance (m) at each point. */
+function cumulative(coords: LatLon[]): number[] {
   const cum: number[] = [0];
   for (let i = 1; i < coords.length; i++) {
     cum.push(cum[i - 1]! + haversineM(coords[i - 1]!, coords[i]!));
   }
+  return cum;
+}
+
+/** Elevations with the gaps filled by the previous value, or null when too many points have none. */
+function usableElevations(pts: Pt[]): number[] | null {
+  if (pts.filter((p) => p.ele !== null).length < pts.length * 0.9) return null;
+  let last = pts.find((p) => p.ele !== null)!.ele!;
+  return pts.map((p) => (last = p.ele ?? last));
+}
+
+/** Slopes and climbs of a GPX file; null without elevation data. Used to backfill routes imported before they existed. */
+export function terrainOfGpx(xml: string): Terrain | null {
+  const pts = readPoints(xml);
+  const eles = usableElevations(pts);
+  return eles && analyseTerrain(cumulative(pts.map((p) => [p.lat, p.lon])), eles);
+}
+
+export function analyseGpx(xml: string, fileName: string, defaultName: string): GpxAnalysis {
+  const pts = readPoints(xml);
+  const coords: LatLon[] = pts.map((p) => [p.lat, p.lon]);
+
+  const cum = cumulative(coords);
   const distanceM = cum[cum.length - 1]!;
   if (distanceM < 500) throw new GpxError('La trace fait moins de 500 m : fichier inattendu.');
 
   // Elevation: usable only when almost every point has one
-  const withEle = pts.filter((p) => p.ele !== null).length;
-  const hasEle = withEle >= pts.length * 0.9;
+  const eles = usableElevations(pts);
   let gain: number | null = null;
   let eMin: number | null = null;
   let eMax: number | null = null;
+  let terrain: Terrain | null = null;
   const profile: ProfilePoint[] = [];
-  if (hasEle) {
-    let last = pts.find((p) => p.ele !== null)!.ele!;
-    const eles = pts.map((p) => (last = p.ele ?? last));
+  if (eles) {
+    terrain = analyseTerrain(cum, eles);
     gain = Math.round(elevationGain(eles));
     eMin = Math.round(Math.min(...eles));
     eMax = Math.round(Math.max(...eles));
@@ -244,6 +264,8 @@ export function analyseGpx(xml: string, fileName: string, defaultName: string): 
     ...stats,
     track: simplify(coords, 400),
     profile,
+    slopes: terrain?.slopes ?? null,
+    climbs: terrain?.climbs ?? [],
     suggestions: {
       name: defaultName,
       discipline: guessDiscipline(fileName),

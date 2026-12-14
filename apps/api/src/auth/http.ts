@@ -1,6 +1,7 @@
 import { fromNodeHeaders } from 'better-auth/node';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Auth } from './auth.js';
+import { isStaffRole } from '@accmaps/shared';
 import type { Config } from '../config.js';
 
 /** Exposes Better Auth under /api/auth/* (sign-in, sign-out, session). */
@@ -33,10 +34,16 @@ export async function authRoutes(app: FastifyInstance, opts: { auth: Auth }) {
 export type SessionGuard = (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
 
 /**
- * Guard for admin endpoints: requires a valid session (401 otherwise) and, for requests that change
- * data, rejects an unknown origin (403) on top of the cookies' SameSite=Lax.
+ * Guard requiring a valid session (401 otherwise) and, for requests that change data, rejecting an
+ * unknown origin (403) on top of the cookies' SameSite=Lax. `staffOnly` also requires an admin-team
+ * role (`mapper` or `superadmin`): a member signed in with Slack gets 403 `forbidden_role`.
+ * Admin endpoints use `staffOnly: true`; the member endpoints (library, group rides) any session.
  */
-export function createSessionGuard(auth: Auth, config: Config): SessionGuard {
+export function createSessionGuard(
+  auth: Auth,
+  config: Config,
+  opts: { staffOnly?: boolean } = {},
+): SessionGuard {
   const allowed = new Set([new URL(config.BETTER_AUTH_URL).origin, ...config.TRUSTED_ORIGINS]);
   const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -48,6 +55,11 @@ export function createSessionGuard(auth: Auth, config: Config): SessionGuard {
     const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
     if (!session) {
       return reply.code(401).send({ error: 'Authentification requise.', code: 'unauthenticated' });
+    }
+    if (opts.staffOnly && !isStaffRole((session.user as { role?: unknown }).role)) {
+      return reply
+        .code(403)
+        .send({ error: 'Accès réservé à l’équipe d’administration.', code: 'forbidden_role' });
     }
   };
 }

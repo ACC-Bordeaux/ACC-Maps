@@ -5,5 +5,6 @@ export interface HealthResponse {
 }
 
 export * from './route.js';
+export * from './route-search.js';
 export * from './group-ride.js';
 export * from './slack.js';

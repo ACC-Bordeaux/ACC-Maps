@@ -2,7 +2,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { HealthResponse, IsoDate } from '@accmaps/shared';
+import type { ClubInfo, HealthResponse, IsoDate } from '@accmaps/shared';
 import type { Config } from './config.js';
 import type { Db } from './db.js';
 import { createRouteService } from './routes/application/route-service.js';
@@ -10,6 +10,8 @@ import { FsGpxStorage } from './routes/infrastructure/fs-gpx-storage.js';
 import { SqliteRouteRepository } from './routes/infrastructure/sqlite-route-repository.js';
 import { createAuth } from './auth/auth.js';
 import { authRoutes, createSessionGuard } from './auth/http.js';
+import { publicGroupRideEndpoints } from './public-group-rides/http/endpoints.js';
+import { createAnnouncementInfo } from './slack/application/announcement-info.js';
 import { publicRouteEndpoints } from './public-routes/http/endpoints.js';
 import { routeEndpoints } from './routes/http/endpoints.js';
 import { createGpxCheck } from './group-rides/application/gpx-integrity.js';
@@ -30,6 +32,13 @@ import { groupRideEndpoints } from './group-rides/http/endpoints.js';
 /** Today's date (`YYYY-MM-DD`) in the club's time zone, whatever the server's. */
 const clubToday = (): IsoDate =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris' }).format(new Date());
+
+/** The route library service, wired to the real database and disk. */
+export const buildRouteService = (config: Config, db: Db) =>
+  createRouteService({
+    repo: new SqliteRouteRepository(db),
+    storage: new FsGpxStorage(config.GPX_DIR),
+  });
 
 /** The GPX files check, wired to the real database and disk (scheduled by `server.ts`, not by `buildApp`). */
 export function buildGpxCheck(
@@ -100,28 +109,47 @@ export async function buildApp(
     return { status, version: VERSION, db: dbStatus };
   });
 
+  // Before sign-in: what the member sign-in page displays (nothing secret)
+  app.get('/api/club', async (): Promise<ClubInfo> => ({
+    slackLoginEnabled: !!(
+      config.SLACK_CLIENT_ID &&
+      config.SLACK_CLIENT_SECRET &&
+      config.SLACK_TEAM_ID
+    ),
+    slackDomain: config.SLACK_WORKSPACE_DOMAIN ?? null,
+    websiteUrl: config.CLUB_WEBSITE_URL,
+  }));
+
   // Composition root: the only place that knows the concrete implementations
-  const routes = createRouteService({
-    repo: new SqliteRouteRepository(db),
-    storage: new FsGpxStorage(config.GPX_DIR),
-  });
+  const routes = buildRouteService(config, db);
   const auth = createAuth(config, authDb);
   await app.register(authRoutes, { auth });
-  const guard = createSessionGuard(auth, config);
+  // Admin endpoints: admin team only. Member endpoints: any signed-in member (Slack) or admin.
+  const guard = createSessionGuard(auth, config, { staffOnly: true });
+  const memberGuard = createSessionGuard(auth, config);
   await app.register(routeEndpoints, { service: routes, guard });
-  // Public read-only API: open for now, to be restricted to members later (swap the `access` hook)
+  // Member read-only API (`/api/public/*`): any signed-in member or admin
   await app.register(publicRouteEndpoints, {
     service: routes,
-    access: async () => undefined,
+    access: memberGuard,
     baseUrl: config.BETTER_AUTH_URL,
     limits: { default: config.PUBLIC_API_RATE_LIMIT, gpx: config.PUBLIC_API_GPX_RATE_LIMIT },
   });
-  await app.register(groupRideEndpoints, {
-    service: createGroupRideService({
-      repo: new SqliteGroupRideRepository(db),
-      today: opts.today ?? clubToday,
+  const groupRides = createGroupRideService({
+    repo: new SqliteGroupRideRepository(db),
+    today: opts.today ?? clubToday,
+  });
+  await app.register(groupRideEndpoints, { service: groupRides, guard });
+  await app.register(publicGroupRideEndpoints, {
+    groupRides,
+    routes,
+    announcementOf: createAnnouncementInfo({
+      settings: new SqliteSlackSettingsRepository(db),
+      deliveries: new SqliteSlackDeliveryLog(db),
     }),
-    guard,
+    access: memberGuard,
+    baseUrl: config.BETTER_AUTH_URL,
+    today: opts.today ?? clubToday,
   });
 
   await app.register(slackEndpoints, {

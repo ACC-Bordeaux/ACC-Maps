@@ -107,4 +107,13 @@ export class SqliteSlackDeliveryLog implements SlackDeliveryLog {
       .prepare('DELETE FROM slack_deliveries WHERE discipline = ? AND date = ?')
       .run(discipline, date);
   }
+
+  find(discipline: Discipline, date: IsoDate) {
+    const row = this.db
+      .prepare(
+        'SELECT claimed_at, message_ts FROM slack_deliveries WHERE discipline = ? AND date = ?',
+      )
+      .get(discipline, date) as { claimed_at: string; message_ts: string | null } | undefined;
+    return row && { claimedAt: row.claimed_at, sent: row.message_ts !== null };
+  }
 }

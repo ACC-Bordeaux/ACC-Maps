@@ -1,4 +1,13 @@
-import type { Discipline, GpxAnalysis, Route, RouteMeta, RouteSummary } from '@accmaps/shared';
+import type {
+  Discipline,
+  GpxAnalysis,
+  PublicRouteSummary,
+  Route,
+  RouteClimb,
+  RouteMeta,
+  RouteSlopes,
+  RouteSummary,
+} from '@accmaps/shared';
 
 /** Ports: what the use cases need, implemented by the infrastructure layer. */
 
@@ -23,7 +32,12 @@ export interface RouteRepository {
     routes: RouteSummary[];
     total: number;
   };
+  /** Whole library as member summaries (the member app filters and sorts it). */
+  listPublic(): PublicRouteSummary[];
   get(id: number): Route | undefined;
+  /** Routes with elevation data whose slopes and climbs have not been computed yet. */
+  listWithoutTerrain(): Array<{ id: number; fileKey: string }>;
+  setTerrain(id: number, slopes: RouteSlopes, climbs: RouteClimb[]): void;
   create(data: NewRoute): Route;
   /** Updates the mapper-editable information only (never the track). */
   update(id: number, meta: RouteMeta): Route | undefined;

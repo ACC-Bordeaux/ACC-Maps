@@ -5,14 +5,18 @@ import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
+  DIRECTIONS,
   DISCIPLINES,
+  RELIEFS,
+  ROUTE_SORTS,
+  SLOTS,
+  searchRoutes,
   type PublicGpxLink,
   type PublicRouteDetail,
   type PublicRoutePage,
-  type PublicRouteSummary,
-  type RouteSummary,
 } from '@accmaps/shared';
 import type { RouteService } from '../../routes/application/route-service.js';
+import { toPublicSummary } from '../../routes/domain/public.js';
 import { GpxFileMissingError, RouteNotFoundError } from '../../routes/domain/errors.js';
 import { contentDisposition } from '../../routes/http/endpoints.js';
 
@@ -22,27 +26,35 @@ const OPENAPI_PATH = resolve(dirname(fileURLToPath(import.meta.url)), '../../../
 export const DEFAULT_PAGE_SIZE = 20;
 export const MAX_PAGE_SIZE = 100;
 
-/** Access control hook: open today, replaced by a member check later. */
+/** Access control hook: the member guard (any signed-in member or admin). */
 export type AccessGuard = (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
+
+const optionalNumber = z.coerce.number().min(0).max(100_000).optional();
 
 const querySchema = z.object({
   page: z.coerce.number().int().min(1).max(100_000).default(1),
   pageSize: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(DEFAULT_PAGE_SIZE),
   discipline: z.enum(DISCIPLINES).optional(),
+  /** Name or route number */
+  q: z.string().trim().max(100).optional(),
+  relief: z.enum(RELIEFS).optional(),
+  /** Comma-separated slots, any of them (e.g. `wed_short,sat_short`) */
+  slots: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v.split(',') : undefined))
+    .pipe(z.array(z.enum(SLOTS)).optional()),
+  distanceMinKm: optionalNumber,
+  distanceMaxKm: optionalNumber,
+  gainMinM: optionalNumber,
+  gainMaxM: optionalNumber,
+  /** Direction the wind comes from, for `sort=wind` */
+  wind: z.enum(DIRECTIONS).optional(),
+  sort: z.enum(ROUTE_SORTS).default('recent'),
 });
 
-/** Only what members need: the stored file name is internal and stays out. */
-const toPublicSummary = (r: RouteSummary): PublicRouteSummary => ({
-  id: r.id,
-  name: r.name,
-  discipline: r.discipline,
-  slots: r.slots,
-  distanceM: r.distanceM,
-  elevationGainM: r.elevationGainM,
-  relief: r.relief,
-  thumb: r.thumb,
-  createdAt: r.createdAt,
-});
+/** Name of the downloaded file: short and neutral, `parcours-012.gpx` (the stored name stays internal). */
+const downloadName = (id: number) => `parcours-${String(id).padStart(3, '0')}.gpx`;
 
 /**
  * Public read-only API: paginated library, route detail, GPX download.
@@ -62,7 +74,10 @@ export async function publicRouteEndpoints(
   const baseUrl = opts.baseUrl.replace(/\/+$/, '');
   const gpxUrl = (id: number) => `${baseUrl}/api/public/routes/${id}/gpx`;
 
-  app.addHook('onRequest', access);
+  // The API description stays readable without a session; everything else requires a member
+  app.addHook('onRequest', (req, reply) =>
+    req.url.split('?')[0] === '/api/public/openapi.yaml' ? Promise.resolve() : access(req, reply),
+  );
   await app.register(rateLimit, {
     max: opts.limits.default,
     timeWindow: '1 minute',
@@ -117,10 +132,12 @@ export async function publicRouteEndpoints(
       });
       return undefined;
     }
-    const { page, pageSize, discipline } = q.data;
-    const { routes, total } = service.listPage({ page, pageSize, discipline });
+    const { page, pageSize, ...filters } = q.data;
+    const all = searchRoutes(service.listPublic(), filters);
+    const total = all.length;
+    const routes = all.slice((page - 1) * pageSize, page * pageSize);
     return {
-      routes: routes.map(toPublicSummary),
+      routes,
       page,
       pageSize,
       total,
@@ -132,13 +149,14 @@ export async function publicRouteEndpoints(
     const id = parseId(req);
     const r = await service.detail(id);
     return {
-      ...toPublicSummary(r),
+      ...toPublicSummary(r, r.outboundDirection),
       elevationMinM: r.elevationMinM,
       elevationMaxM: r.elevationMaxM,
-      outboundDirection: r.outboundDirection,
       isLoop: r.isLoop,
       track: r.track,
       profile: r.profile,
+      slopes: r.slopes,
+      climbs: r.climbs ?? [],
       updatedAt: r.updatedAt,
       gpxUrl: r.gpxMissing ? null : gpxUrl(id),
     };
@@ -157,10 +175,11 @@ export async function publicRouteEndpoints(
     '/api/public/routes/:id/gpx',
     { config: { rateLimit: { max: opts.limits.gpx, timeWindow: '1 minute' } } },
     async (req, reply) => {
-      const { content, fileName } = await service.getGpx(parseId(req));
+      const id = parseId(req);
+      const { content } = await service.getGpx(id);
       return reply
         .header('content-type', 'application/gpx+xml')
-        .header('content-disposition', contentDisposition(fileName))
+        .header('content-disposition', contentDisposition(downloadName(id)))
         .header('cache-control', 'private, no-store')
         .header('x-content-type-options', 'nosniff')
         .send(content);

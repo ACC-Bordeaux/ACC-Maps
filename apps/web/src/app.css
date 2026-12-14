@@ -7,6 +7,9 @@
   --bleu-clair: #70b1db;
   --voile: #ebf4fa;
   --blanc: #ffffff;
+  /* Error (outside the brand palette, validated in the member mock-ups): member sign-in failures */
+  --erreur: #b42318;
+  --erreur-fond: #fef3f2;
   font-family: Arimo, system-ui, sans-serif;
   color: var(--bleu-profond);
 }

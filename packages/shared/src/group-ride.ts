@@ -130,3 +130,57 @@ export interface AutofillPreview {
     /** empty slots to fill */ empty: number;
   }[];
 }
+
+/** A route in a group ride as members see it: the card needs the thumbnail and the profile. */
+export interface PublicGroupRideRoute {
+  slot: Slot;
+  route: import('./route.js').PublicRouteSummary;
+  /** Elevation profile for the card's mini chart; empty without elevation data */
+  profile: import('./route.js').ProfilePoint[];
+  /** Absolute GPX URL; null when the file is missing from the disk */
+  gpxUrl: string | null;
+}
+
+/** What the member page of a group ride (the link posted on Slack) shows. */
+export interface PublicGroupRide {
+  discipline: Discipline;
+  date: IsoDate;
+  day: GroupRideDay;
+  /** Short first */
+  routes: PublicGroupRideRoute[];
+  /**
+   * Slack announcement: null when nothing is configured for this discipline and day.
+   * `publishedAt` is a UTC instant once posted, else `scheduledFor` is the club-local moment
+   * (`YYYY-MM-DDTHH:MM`, Europe/Paris) it will go out.
+   */
+  announcement: {
+    channelName: string;
+    publishedAt: string | null;
+    scheduledFor: string | null;
+  } | null;
+}
+
+/** A route of the programme: just what a row shows (no track, no profile). */
+export interface PublicProgramRoute {
+  slot: Slot;
+  routeId: number;
+  name: string;
+  distanceM: number;
+  elevationGainM: number | null;
+}
+
+/** One ride day in the member programme ("Prochaines sorties"). */
+export interface PublicProgramRide {
+  date: IsoDate;
+  day: GroupRideDay;
+  /** One to two routes, short first. */
+  routes: PublicProgramRoute[];
+}
+
+/** The season programme of one discipline, from `from` to `to` (both included), earliest first. */
+export interface PublicProgram {
+  discipline: Discipline;
+  from: IsoDate;
+  to: IsoDate;
+  rides: PublicProgramRide[];
+}

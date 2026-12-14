@@ -67,7 +67,7 @@ describe('super admin at startup', () => {
       )
       .run();
     expect(await ensureSuperAdmin(config, authDb)).toBe('exists');
-    expect(users(authDb)[0]!.role).toBe('mapper');
+    expect(users(authDb)[0]!.role).toBe('mapper'); // the column default of the row inserted above: untouched
   });
 
   it('does nothing without variables', async () => {
@@ -89,13 +89,17 @@ describe('super admin at startup', () => {
     expect((await api('/api/admin/routes')).statusCode).toBe(200);
   });
 
-  it('an account created by the CLI stays a "mapper"', async () => {
+  it('an account created without a role (Slack sign-in) is a "member"; the CLI passes "mapper"', async () => {
     const { config, authDb } = setup();
     const { createAuth } = await import('../src/auth/auth.js');
+    await createAuth(config, authDb, { allowSignUp: true, role: 'mapper' }).api.signUpEmail({
+      body: { email: 'cli@acc.test', name: 'C', password: 'motdepasse-solide-1' },
+    });
+    expect(users(authDb).find((u) => u.email === 'cli@acc.test')!.role).toBe('mapper');
     await createAuth(config, authDb, { allowSignUp: true }).api.signUpEmail({
       body: { email: 'm@acc.test', name: 'M', password: 'motdepasse-solide-1' },
     });
-    expect(users(authDb)[0]!.role).toBe('mapper');
+    expect(users(authDb).find((u) => u.email === 'm@acc.test')!.role).toBe('member');
   });
 
   describe('configuration', () => {

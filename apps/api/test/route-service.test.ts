@@ -23,6 +23,9 @@ function setup(opts: { failCreate?: boolean } = {}) {
     },
     list: () => [],
     listPage: () => ({ routes: [], total: 0 }),
+    listPublic: () => [],
+    listWithoutTerrain: () => [],
+    setTerrain: () => undefined,
     get: (id) => rows.find((r) => r.id === id) as unknown as Route | undefined,
     create(data) {
       if (opts.failCreate) throw new Error('database unavailable');
