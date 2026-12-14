@@ -55,6 +55,8 @@ function slackLogin(config: Config) {
     slack: {
       clientId,
       clientSecret,
+      // Name and photo follow Slack: refreshed at each sign-in, so a new profile picture shows up in the app
+      overrideUserInfoOnSignIn: true,
       async getUserInfo(token: { accessToken?: string }) {
         const member = token.accessToken ? await fetchClubMember(token.accessToken, teamId) : null;
         if (!member) return null;

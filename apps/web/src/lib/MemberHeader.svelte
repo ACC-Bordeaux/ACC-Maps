@@ -9,12 +9,14 @@
     user,
     back,
   }: {
-    user: { name: string; role?: unknown };
+    user: { name: string; role?: unknown; image?: string | null };
     /** Shows a back button: the previous page, or this path when there is no history */
     back?: '/parcours';
   } = $props();
 
   let menuOpen = $state(false);
+  /** The Slack photo, until it fails to load (then the initials) */
+  let photoFailed = $state(false);
   const staff = $derived(isStaffRole(user.role));
 
   function goBack() {
@@ -61,7 +63,16 @@
       aria-controls="member-menu"
       onclick={() => (menuOpen = !menuOpen)}
     >
-      {initialsOf(user.name)}
+      {#if user.image && !photoFailed}
+        <img
+          src={user.image}
+          alt=""
+          referrerpolicy="no-referrer"
+          onerror={() => (photoFailed = true)}
+        />
+      {:else}
+        {initialsOf(user.name)}
+      {/if}
     </button>
     {#if menuOpen}
       <div class="menu" id="member-menu">
@@ -134,6 +145,14 @@
     font-weight: 700;
     font-size: 16px;
     cursor: pointer;
+    overflow: hidden;
+    padding: 0;
+  }
+  .avatar img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
   .menu {
     position: absolute;

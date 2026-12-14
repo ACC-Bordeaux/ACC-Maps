@@ -17,5 +17,12 @@ export async function requireMember(url: URL) {
     const search = typeof location === 'undefined' ? '' : location.search;
     redirect(307, `${resolve('/connexion')}?next=${encodeURIComponent(url.pathname + search)}`);
   }
-  return { user: data.user as { name: string; email: string; role?: string } };
+  return {
+    user: data.user as {
+      name: string;
+      email: string;
+      role?: string;
+      image?: string | null;
+    },
+  };
 }
