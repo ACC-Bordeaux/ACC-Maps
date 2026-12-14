@@ -135,6 +135,8 @@ export interface AutofillPreview {
 export interface PublicGroupRideRoute {
   slot: Slot;
   route: import('./route.js').PublicRouteSummary;
+  /** Simplified track (≤ 400 points) for the map behind the card */
+  track: import('./route.js').LatLon[];
   /** Elevation profile for the card's mini chart; empty without elevation data */
   profile: import('./route.js').ProfilePoint[];
   /** Absolute GPX URL; null when the file is missing from the disk */

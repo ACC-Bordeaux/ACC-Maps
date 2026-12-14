@@ -630,10 +630,15 @@ components:
           maxItems: 2
           items:
             type: object
-            required: [slot, route, profile, gpxUrl]
+            required: [slot, route, track, profile, gpxUrl]
             properties:
               slot: { $ref: '#/components/schemas/Slot' }
               route: { $ref: '#/components/schemas/RouteSummary' }
+              track:
+                type: array
+                description: Tracé simplifié, 400 points au plus, pour la carte de la page d'une sortie.
+                maxItems: 400
+                items: { $ref: '#/components/schemas/LatLon' }
               profile:
                 type: array
                 description: Profil altimétrique sur 200 points, pour le mini-graphique. Vide sans altitude.
