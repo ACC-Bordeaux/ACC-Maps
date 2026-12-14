@@ -23,7 +23,7 @@ describe('member library search', () => {
       distanceM: 71_000,
       elevationGainM: 740,
       relief: 'hilly',
-      slots: ['sat_short', 'sun_short'],
+      slots: ['sat', 'sun_short'],
       outboundDirection: 'SE',
     }),
     r({
@@ -39,7 +39,7 @@ describe('member library search', () => {
       distanceM: 102_000,
       elevationGainM: 1147,
       relief: 'hilly',
-      slots: ['sat_long'],
+      slots: ['sat'],
       outboundDirection: 'SW',
     }),
     r({
@@ -70,7 +70,7 @@ describe('member library search', () => {
       'Parcours 012',
       'Boucle de l’Éntre-deux-Mers',
     ]);
-    expect(names({ slots: ['sat_long', 'wed_short'], sort: 'distance_asc' })).toEqual(
+    expect(names({ slots: ['sat', 'wed_short'], sort: 'distance_asc' })).toEqual(
       expect.arrayContaining(['Parcours 004', 'Boucle de l’Éntre-deux-Mers']),
     );
     expect(names({ slots: ['sun_long'] })).toEqual([]);

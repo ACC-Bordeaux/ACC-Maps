@@ -1,5 +1,5 @@
 import {
-  SLACK_DEFAULT_TEMPLATE,
+  slackDefaultTemplate,
   SLACK_MAX_SEND_OFFSET_DAYS,
   type Discipline,
   DISCIPLINES,
@@ -48,17 +48,21 @@ const EXAMPLE = {
   short: { name: 'Parcours exemple court', distanceM: 45_300, elevationGainM: 241 },
   long: { name: 'Parcours exemple long', distanceM: 99_900, elevationGainM: 1004 },
 };
+const EXAMPLE_SATURDAY = {
+  single: { name: 'Parcours exemple', distanceM: 70_200, elevationGainM: 520 },
+};
 
 /** `link` of a group ride: a page of the app, built from its public URL. */
 export const rideLink = (publicUrl: string, discipline: Discipline, date: IsoDate) =>
   `${publicUrl.replace(/\/$/, '')}/sorties/${discipline}/${date}`;
 
-/** The message of a group ride: short route first-slot, long route second. */
+/** The message of a group ride: short route first-slot, long route second (Saturday: the single route). */
 export function messageContextFor(ride: GroupRide, link: string): MessageContext {
   const [short, long] = ['short', 'long'].map(
     (kind) => ride.routes.find((r) => r.slot.endsWith(`_${kind}`))?.route,
   );
-  return { date: ride.date, short, long, link };
+  const single = ride.routes.find((r) => r.slot === 'sat')?.route;
+  return { date: ride.date, short, long, single, link };
 }
 
 /**
@@ -117,8 +121,8 @@ export function createSlackService(deps: {
     }
   }
 
-  function assertComplete(template: string) {
-    const missing = missingVariables(template);
+  function assertComplete(template: string, day: GroupRideDay) {
+    const missing = missingVariables(template, day);
     if (missing.length) throw new IncompleteTemplateError(missing);
   }
 
@@ -133,7 +137,7 @@ export function createSlackService(deps: {
       channel: stored ? { id: stored.channelId, name: stored.channelName } : null,
       sendOffsetDays: stored?.sendOffsetDays ?? 1,
       sendTime: stored?.sendTime ?? DEFAULT_TIME[day],
-      template: stored?.template ?? SLACK_DEFAULT_TEMPLATE,
+      template: stored?.template ?? slackDefaultTemplate(day),
       updatedAt: stored?.updatedAt ?? null,
     };
   }
@@ -156,7 +160,11 @@ export function createSlackService(deps: {
     let date = today;
     while (new Date(`${date}T00:00:00Z`).getUTCDay() !== weekday) date = addDays(date, 1);
     return {
-      ctx: { date, ...EXAMPLE, link: rideLink(publicUrl, discipline, date) },
+      ctx: {
+        date,
+        ...(day === 'sat' ? EXAMPLE_SATURDAY : EXAMPLE),
+        link: rideLink(publicUrl, discipline, date),
+      },
       example: true,
       ride: undefined,
     };
@@ -195,7 +203,7 @@ export function createSlackService(deps: {
 
     async saveSettings(discipline, day, body) {
       validate(body.sendOffsetDays, body.sendTime, body.template);
-      assertComplete(body.template);
+      assertComplete(body.template, day);
       const channel = await gateway().getChannel(body.channelId);
       if (!channel) throw new SlackChannelNotFoundError();
       if (privateOnly && !channel.isPrivate) throw new SlackPublicChannelForbiddenError();
@@ -230,7 +238,7 @@ export function createSlackService(deps: {
     },
 
     async sendTest(body) {
-      assertComplete(body.template);
+      assertComplete(body.template, body.day);
       const slack = gateway();
       const wanted = body.channel.trim().replace(/^#/, '');
       const channel = (await slack.listChannels()).find(

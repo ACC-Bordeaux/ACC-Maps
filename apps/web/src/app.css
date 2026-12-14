@@ -126,12 +126,8 @@ body {
   --slot-fg: #fff;
   --slot-border: #1d6fb8;
 }
-.slot-sat_short {
-  --slot-bg: #fdebdd;
-  --slot-fg: #7a2e00;
-  --slot-border: #c04f0a;
-}
-.slot-sat_long {
+/* Saturday has a single ride: solid fill like a long one */
+.slot-sat {
   --slot-bg: #c04f0a;
   --slot-fg: #fff;
   --slot-border: #c04f0a;

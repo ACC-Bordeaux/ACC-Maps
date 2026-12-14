@@ -23,9 +23,11 @@ describe('GPX computations', () => {
 
   it('suggested slots from distance', () => {
     expect(suggestSlots(47_000)).toEqual(['wed_short']);
-    expect(suggestSlots(65_000)).toEqual(['wed_long']);
-    expect(suggestSlots(81_500)).toEqual(['sat_short', 'sun_short']);
-    expect(suggestSlots(100_000)).toEqual(['sat_long', 'sun_long']);
+    expect(suggestSlots(55_000)).toEqual(['wed_long']);
+    expect(suggestSlots(65_000)).toEqual(['wed_long', 'sat']);
+    expect(suggestSlots(72_000)).toEqual(['sat', 'sun_short']);
+    expect(suggestSlots(81_500)).toEqual(['sun_short']);
+    expect(suggestSlots(100_000)).toEqual(['sun_long']);
     expect(suggestSlots(159_000)).toEqual([]);
   });
 

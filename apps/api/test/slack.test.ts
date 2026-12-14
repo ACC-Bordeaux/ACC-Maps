@@ -82,13 +82,17 @@ describe('message', () => {
   });
 
   it('lists the missing variables', () => {
-    expect(missingVariables('Sortie du {jour}')).toEqual([
+    expect(missingVariables('Sortie du {jour}', 'sun')).toEqual([
       '{date}',
       '{parcours_court}',
       '{parcours_long}',
       '{lien}',
     ]);
-    expect(missingVariables(TEMPLATE)).toEqual([]);
+    expect(missingVariables(TEMPLATE, 'sun')).toEqual([]);
+    // Saturday has a single ride: {parcours} replaces the short and long ones
+    expect(missingVariables('Sortie du {jour} {date} {lien}', 'sat')).toEqual(['{parcours}']);
+    expect(missingVariables(TEMPLATE, 'sat')).toEqual(['{parcours}']);
+    expect(missingVariables('{jour} {date} {parcours} {lien}', 'sat')).toEqual([]);
   });
 });
 

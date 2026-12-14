@@ -2,8 +2,8 @@ import type { Discipline, RouteSummary, Slot } from './route.js';
 
 /**
  * Contract for the season planning. A "group ride" is a club ride day of one discipline: Wednesday,
- * Saturday or Sunday. It carries up to two routes, one per length (short / long), identified by the
- * route library's slots. Each discipline (road, gravel, mtb) has its own calendar.
+ * Saturday or Sunday. It carries up to two routes (one per length, short / long) on Wednesday and Sunday,
+ * a single one on Saturday, identified by the route library's slots. Each discipline (road, gravel, mtb) has its own calendar.
  */
 
 export const GROUP_RIDE_DAYS = ['wed', 'sat', 'sun'] as const;
@@ -18,16 +18,15 @@ export const GROUP_RIDE_DAY_LABELS: Record<GroupRideDay, string> = {
 export const SLOT_GROUP_RIDE_DAY: Record<Slot, GroupRideDay> = {
   wed_short: 'wed',
   wed_long: 'wed',
-  sat_short: 'sat',
-  sat_long: 'sat',
+  sat: 'sat',
   sun_short: 'sun',
   sun_long: 'sun',
 };
 
-/** The two slots of each day, short first. */
-export const GROUP_RIDE_SLOTS: Record<GroupRideDay, readonly [Slot, Slot]> = {
+/** The slots of each day: short then long, except Saturday which has a single ride. */
+export const GROUP_RIDE_SLOTS: Record<GroupRideDay, readonly Slot[]> = {
   wed: ['wed_short', 'wed_long'],
-  sat: ['sat_short', 'sat_long'],
+  sat: ['sat'],
   sun: ['sun_short', 'sun_long'],
 };
 
@@ -55,7 +54,7 @@ export interface GroupRide {
   discipline: Discipline;
   date: IsoDate;
   day: GroupRideDay;
-  /** Zero to two routes, short first. */
+  /** Zero to two routes (one on Saturday), short first. */
   routes: GroupRideRoute[];
 }
 

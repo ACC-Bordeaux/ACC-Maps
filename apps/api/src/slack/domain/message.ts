@@ -1,4 +1,4 @@
-import { SLACK_TEMPLATE_VARIABLES, type RouteSummary } from '@accmaps/shared';
+import { slackTemplateVariables, type GroupRideDay, type RouteSummary } from '@accmaps/shared';
 
 const WEEKDAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const MONTHS = [
@@ -16,9 +16,9 @@ const MONTHS = [
   'décembre',
 ];
 
-/** Variables of `SLACK_TEMPLATE_VARIABLES` that `template` does not contain. */
-export const missingVariables = (template: string) =>
-  SLACK_TEMPLATE_VARIABLES.filter((v) => !template.includes(v));
+/** Variables of the day's template that `template` does not contain. */
+export const missingVariables = (template: string, day: GroupRideDay) =>
+  slackTemplateVariables(day).filter((v) => !template.includes(v));
 
 /** The fields of a route the message shows. */
 export type MessageRoute = Pick<RouteSummary, 'name' | 'distanceM' | 'elevationGainM'>;
@@ -28,6 +28,8 @@ export interface MessageContext {
   date: string;
   short?: MessageRoute;
   long?: MessageRoute;
+  /** The single ride of a Saturday */
+  single?: MessageRoute;
   link: string;
 }
 
@@ -58,7 +60,8 @@ export function renderMessage(template: string, ctx: MessageContext): string {
     .filter(
       (line) =>
         !(line.includes('{parcours_court}') && !ctx.short) &&
-        !(line.includes('{parcours_long}') && !ctx.long),
+        !(line.includes('{parcours_long}') && !ctx.long) &&
+        !(line.includes('{parcours}') && !ctx.single),
     )
     .map((line) =>
       line
@@ -70,6 +73,8 @@ export function renderMessage(template: string, ctx: MessageContext): string {
         .join(ctx.short ? formatRoute(ctx.short) : '')
         .split('{parcours_long}')
         .join(ctx.long ? formatRoute(ctx.long) : '')
+        .split('{parcours}')
+        .join(ctx.single ? formatRoute(ctx.single) : '')
         .split('{lien}')
         .join(ctx.link),
     )
