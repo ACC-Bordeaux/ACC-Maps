@@ -1,0 +1,21 @@
+meta {
+  name: Program
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/public/group-rides?discipline=road
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.rides: isArray
+}
+
+docs {
+  The programme ("Prochaines sorties"): every scheduled ride day of a discipline, from today to the end of the
+  planning horizon, with one light row per route. Optional `from` and `to` (YYYY-MM-DD, 400 days at most).
+}

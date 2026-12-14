@@ -1,5 +1,8 @@
 import type {
   Discipline,
+  PublicRouteSummary,
+  RouteClimb,
+  RouteSlopes,
   LatLon,
   ProfilePoint,
   Relief,
@@ -10,6 +13,7 @@ import type {
 } from '@accmaps/shared';
 import type { Db } from '../../db.js';
 import { RouteInUseError } from '../domain/errors.js';
+import { toPublicSummary } from '../domain/public.js';
 import type { NewRoute, RouteRepository } from '../application/ports.js';
 
 export interface Row {
@@ -29,6 +33,8 @@ export interface Row {
   track: string;
   thumb: string;
   profile: string;
+  slopes: string | null;
+  climbs: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -58,6 +64,8 @@ const toRoute = (r: Row): Route => ({
   pointCount: r.point_count,
   track: JSON.parse(r.track) as LatLon[],
   profile: JSON.parse(r.profile) as ProfilePoint[],
+  slopes: r.slopes ? (JSON.parse(r.slopes) as RouteSlopes) : null,
+  climbs: r.climbs ? (JSON.parse(r.climbs) as RouteClimb[]) : null,
   updatedAt: r.updated_at,
 });
 
@@ -104,6 +112,31 @@ export class SqliteRouteRepository implements RouteRepository {
     return { routes: rows.map(toSummary), total };
   }
 
+  listPublic(): PublicRouteSummary[] {
+    const rows = this.db
+      .prepare(
+        `SELECT ${LIST_COLUMNS}, outbound_direction FROM routes ORDER BY created_at DESC, id DESC`,
+      )
+      .all() as Array<Row>;
+    return rows.map((r) => toPublicSummary(toSummary(r), r.outbound_direction));
+  }
+
+  listWithoutTerrain() {
+    return (
+      this.db
+        .prepare(
+          'SELECT id, file_key FROM routes WHERE climbs IS NULL AND elevation_gain_m IS NOT NULL ORDER BY id',
+        )
+        .all() as Array<{ id: number; file_key: string }>
+    ).map((r) => ({ id: r.id, fileKey: r.file_key }));
+  }
+
+  setTerrain(id: number, slopes: RouteSlopes, climbs: RouteClimb[]): void {
+    this.db
+      .prepare('UPDATE routes SET slopes = ?, climbs = ? WHERE id = ?')
+      .run(JSON.stringify(slopes), JSON.stringify(climbs), id);
+  }
+
   get(id: number): Route | undefined {
     const row = this.db.prepare('SELECT * FROM routes WHERE id = ?').get(id) as Row | undefined;
     return row && toRoute(row);
@@ -115,8 +148,8 @@ export class SqliteRouteRepository implements RouteRepository {
       .prepare(
         `INSERT INTO routes (name, discipline, slots, file_name, file_key, file_sha256, file_size,
            distance_m, elevation_gain_m, elevation_min_m, elevation_max_m, relief, outbound_direction,
-           is_loop, point_count, track, thumb, profile)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           is_loop, point_count, track, thumb, profile, slopes, climbs)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         d.meta.name,
@@ -137,6 +170,8 @@ export class SqliteRouteRepository implements RouteRepository {
         JSON.stringify(a.track),
         JSON.stringify(d.thumb),
         JSON.stringify(a.profile),
+        a.slopes ? JSON.stringify(a.slopes) : null,
+        a.slopes ? JSON.stringify(a.climbs) : null,
       );
     return this.get(Number(info.lastInsertRowid))!;
   }

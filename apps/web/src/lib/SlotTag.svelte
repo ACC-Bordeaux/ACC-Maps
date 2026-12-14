@@ -2,10 +2,10 @@
   import type { Slot } from '@accmaps/shared';
   import { SLOT_LABELS } from '@accmaps/shared';
 
-  let { slot }: { slot: Slot } = $props();
+  let { slot, label }: { slot: Slot; label?: string } = $props();
 </script>
 
-<span class="tag slot slot-{slot}">{SLOT_LABELS[slot]}</span>
+<span class="tag slot slot-{slot}">{label ?? SLOT_LABELS[slot]}</span>
 
 <style>
   .tag {

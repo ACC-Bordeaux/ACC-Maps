@@ -7,14 +7,16 @@
     track,
     label,
     cursor = null,
-  }: { track: LatLon[]; label: string; cursor?: LatLon | null } = $props();
+    /** Touch screens: false keeps one-finger scrolling of the page working over the map */
+    draggable = true,
+  }: { track: LatLon[]; label: string; cursor?: LatLon | null; draggable?: boolean } = $props();
   let el: HTMLDivElement;
   let map: L.Map | undefined;
   // Cursor marker: follows the hover on the elevation profile
   let cursorMarker: L.CircleMarker | undefined;
 
   $effect(() => {
-    map = L.map(el, { scrollWheelZoom: false });
+    map = L.map(el, { scrollWheelZoom: false, dragging: draggable, zoomControl: draggable });
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',

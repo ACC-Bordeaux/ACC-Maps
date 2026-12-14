@@ -95,6 +95,7 @@
     <div class="user" id="user-menu" class:open={menuOpen}>
       <span class="who">{data.user.name}</span>
       <span class="mail">{data.user.email}</span>
+      <a class="member-link" href={resolve('/parcours')}>Espace adhérents</a>
       <button type="button" onclick={logout}>Se déconnecter</button>
     </div>
   </aside>
@@ -173,6 +174,16 @@
   }
   .mail {
     font-size: 12px;
+  }
+  .member-link {
+    margin-top: 6px;
+    align-self: flex-start;
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
   }
   .user button {
     margin-top: 6px;

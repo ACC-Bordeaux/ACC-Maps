@@ -14,6 +14,13 @@ params:query {
   page: 1
   pageSize: 20
   ~discipline: road
+  ~q: 012
+  ~relief: hilly
+  ~slots: wed_short,sat_short
+  ~distanceMinKm: 40
+  ~gainMaxM: 800
+  ~wind: SW
+  ~sort: wind
 }
 
 assert {
@@ -29,7 +36,9 @@ script:post-response {
 }
 
 docs {
-  Paginated library, newest first. `pageSize` 1-100 (default 20).
+  Paginated library (session required). Search, filters and sort are optional: q, relief, slots (OR), distanceMinKm/MaxKm,
+  gainMinM/MaxM, wind (direction the wind comes from) and sort (recent | distance_asc | distance_desc | gain_asc | gain_desc | wind).
+  Newest first by default. `pageSize` 1-100 (default 20).
   `discipline`: road | gravel | mtb. Invalid values give 400 `invalid_query`.
   Response: routes, page, pageSize, total, totalPages.
   Rate limit: `PUBLIC_API_RATE_LIMIT` per minute per IP (429 `rate_limited`, header Retry-After).

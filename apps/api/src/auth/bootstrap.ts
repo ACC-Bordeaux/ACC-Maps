@@ -2,7 +2,7 @@ import type { Config } from '../config.js';
 import type { Db } from '../db.js';
 import { createAuth } from './auth.js';
 
-export const SUPERADMIN_ROLE = 'superadmin';
+export const SUPERADMIN_ROLE = 'superadmin' as const;
 
 /**
  * Creates the super admin described by SUPERADMIN_EMAIL / SUPERADMIN_PASSWORD if missing, in the AUTH

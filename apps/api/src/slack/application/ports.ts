@@ -80,6 +80,8 @@ export interface SlackDeliveryLog {
   markSent(discipline: Discipline, date: IsoDate, ts: string | undefined): void;
   /** Gives the reservation back after a failed post, so that the next run can retry. */
   release(discipline: Discipline, date: IsoDate): void;
+  /** The announcement of a ride, if one was reserved: `sent` once Slack acknowledged it. */
+  find(discipline: Discipline, date: IsoDate): { claimedAt: string; sent: boolean } | undefined;
 }
 
 /** The planning, as the Slack module reads it (the group rides repository fits). */

@@ -13,6 +13,12 @@ export const TEST_USER = {
   name: 'Mapper Test',
   password: 'motdepasse-solide-1',
 };
+/** A member (what a Slack sign-in creates): no admin access. Created with a password only for the tests. */
+export const TEST_MEMBER = {
+  email: 'member@acc.test',
+  name: 'Member Test',
+  password: 'motdepasse-solide-2',
+};
 export const ORIGIN = 'http://localhost:3000';
 
 /** Full app (two in-memory SQLite databases, GPX in a temporary folder) and its cleanup function. */
@@ -47,7 +53,11 @@ export async function createTestApp(
   });
 
   // A mapper account (public sign-up is disabled: go through the "admin" auth instance)
-  await createAuth(config, authDb, { allowSignUp: true }).api.signUpEmail({ body: TEST_USER });
+  await createAuth(config, authDb, { allowSignUp: true, role: 'mapper' }).api.signUpEmail({
+    body: TEST_USER,
+  });
+
+  await createAuth(config, authDb, { allowSignUp: true }).api.signUpEmail({ body: TEST_MEMBER });
 
   const close = async () => {
     await app.close();

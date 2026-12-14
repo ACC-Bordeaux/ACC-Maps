@@ -25,7 +25,7 @@ const generated = !process.env.USER_PASSWORD;
 const password = process.env.USER_PASSWORD ?? randomBytes(15).toString('base64url');
 
 try {
-  await createAuth(config, db, { allowSignUp: true }).api.signUpEmail({
+  await createAuth(config, db, { allowSignUp: true, role: 'mapper' }).api.signUpEmail({
     body: { email, name, password },
   });
   console.log(`Account created: ${email}`);

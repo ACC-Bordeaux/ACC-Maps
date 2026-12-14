@@ -40,6 +40,20 @@ const schema = z
     SUPERADMIN_PASSWORD: optional(z.string().min(12, 'at least 12 characters')),
     SUPERADMIN_NAME: z.string().trim().min(1).default('Super admin'),
     /**
+     * "Sign in with Slack" for the members (Slack app of the club, OpenID Connect). The three go together;
+     * absent = members cannot sign in (the admin email + password sign-in keeps working). Secrets: host `.env` only.
+     * `SLACK_TEAM_ID` is the id of the club's workspace (`T0123ABCD`): anyone from another workspace is refused.
+     */
+    SLACK_CLIENT_ID: optional(z.string().min(1)),
+    SLACK_CLIENT_SECRET: optional(z.string().min(1)),
+    /** Address of the club's Slack workspace, only to tell members where the sign-in applies (e.g. `acc-bordeaux.slack.com`). */
+    SLACK_WORKSPACE_DOMAIN: optional(
+      z.string().regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i, 'must be a host name'),
+    ),
+    /** The club's website, linked from the sign-in page. */
+    CLUB_WEBSITE_URL: z.url().default('https://acc-bordeaux.fr/'),
+    SLACK_TEAM_ID: optional(z.string().regex(/^T[A-Z0-9]+$/, 'must be a Slack team id (T…)')),
+    /**
      * When the check of the upcoming planning's GPX files runs (cron expression, Europe/Paris).
      * `off` disables it. Default: every 10 minutes.
      */
@@ -80,6 +94,21 @@ const schema = z
         path: [missing],
         message: 'must be set with its counterpart',
       });
+    }
+    const slackLogin = [c.SLACK_CLIENT_ID, c.SLACK_CLIENT_SECRET, c.SLACK_TEAM_ID];
+    if (slackLogin.some(Boolean) && !slackLogin.every(Boolean)) {
+      for (const [key, value] of [
+        ['SLACK_CLIENT_ID', c.SLACK_CLIENT_ID],
+        ['SLACK_CLIENT_SECRET', c.SLACK_CLIENT_SECRET],
+        ['SLACK_TEAM_ID', c.SLACK_TEAM_ID],
+      ] as const) {
+        if (!value)
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'must be set with the other SLACK_* sign-in variables',
+          });
+      }
     }
     if (c.NODE_ENV !== 'production') return;
     for (const key of ['BETTER_AUTH_SECRET', 'BETTER_AUTH_URL'] as const) {

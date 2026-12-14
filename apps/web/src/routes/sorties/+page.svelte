@@ -1,0 +1,266 @@
+<script lang="ts">
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
+  import { page } from '$app/state';
+  import {
+    GROUP_RIDE_DAYS,
+    SLOT_LABELS,
+    type GroupRideDay,
+    type PublicProgram,
+  } from '@accmaps/shared';
+  import { ENABLED_DISCIPLINES } from '../../lib/disciplines.js';
+  import { formatKm, formatMeters } from '../../lib/format.js';
+  import { ApiRequestError } from '../../lib/api.js';
+  import MemberHeader from '../../lib/MemberHeader.svelte';
+  import { getProgram } from '../../lib/member-api.js';
+  import { formatShortDay, formatWeek, groupByWeek, mondayOf } from '../../lib/program.js';
+  import SlotTag from '../../lib/SlotTag.svelte';
+  let { data } = $props();
+
+  /** Weeks shown at first, and added by each "Voir plus de semaines" */
+  const WEEKS_STEP = 8;
+  const discipline = ENABLED_DISCIPLINES[0] ?? 'road';
+
+  const DAY_TABS: { value: GroupRideDay | undefined; label: string }[] = [
+    { value: undefined, label: 'Tous' },
+    { value: 'wed', label: 'Mer.' },
+    { value: 'sat', label: 'Sam.' },
+    { value: 'sun', label: 'Dim.' },
+  ];
+
+  let program = $state<PublicProgram | null>(null);
+  let loadError = $state<string | null>(null);
+  let shown = $state(WEEKS_STEP);
+
+  async function load() {
+    loadError = null;
+    try {
+      program = await getProgram(discipline);
+    } catch (e) {
+      loadError =
+        e instanceof ApiRequestError ? e.message : 'Impossible de charger les prochaines sorties.';
+    }
+  }
+  $effect(() => {
+    void load();
+  });
+
+  /** The weekday filter lives in the URL (`?jour=sat`), like the library's filters */
+  const day = $derived.by(() => {
+    const raw = page.url.searchParams.get('jour');
+    return GROUP_RIDE_DAYS.find((d) => d === raw);
+  });
+  const weeks = $derived(program ? groupByWeek(program.rides, day) : []);
+  const visible = $derived(weeks.slice(0, shown));
+  const thisMonday = $derived(program ? mondayOf(program.from) : '');
+  // The season is the calendar year of the first upcoming ride
+  const season = $derived((program?.rides[0]?.date ?? program?.from ?? '').slice(0, 4));
+
+  function pick(next: GroupRideDay | undefined) {
+    shown = WEEKS_STEP;
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() + query string
+    void goto(`${resolve('/sorties')}${next ? `?jour=${next}` : ''}`, {
+      replace: true,
+      reset: false,
+    });
+  }
+</script>
+
+<svelte:head><title>Prochaines sorties · ACC Bordeaux</title></svelte:head>
+
+<div class="top">
+  <MemberHeader user={data.user} />
+  <div class="banner">
+    {#if season}<span class="kicker">SAISON {season}</span>{/if}
+    <h1>Programme</h1>
+    <div class="tabs" role="group" aria-label="Jour de la sortie">
+      {#each DAY_TABS as t (t.label)}
+        <button
+          type="button"
+          class:on={day === t.value}
+          aria-pressed={day === t.value}
+          onclick={() => pick(t.value)}
+        >
+          {t.label}
+        </button>
+      {/each}
+    </div>
+  </div>
+</div>
+
+<main>
+  {#if loadError}
+    <div class="state" role="alert">
+      <p>{loadError}</p>
+      <button type="button" class="retry" onclick={load}>Réessayer</button>
+    </div>
+  {:else if !program}
+    <p class="state" role="status">Chargement du programme…</p>
+  {:else if weeks.length === 0}
+    <p class="state">
+      {day
+        ? 'Aucune sortie programmée ce jour-là pour le moment.'
+        : 'Aucune sortie programmée pour le moment.'}
+    </p>
+  {:else}
+    {#each visible as week (week.monday)}
+      <section>
+        <div class="week-head">
+          <h2>{formatWeek(week.monday, week.sunday)}</h2>
+          <span>{week.monday === thisMonday ? 'Cette semaine' : 'Programmé'}</span>
+        </div>
+        <ul>
+          {#each week.rides as ride (ride.date)}
+            {#each ride.routes as r (r.slot)}
+              <li>
+                <a
+                  href={resolve('/sorties/[discipline]/[date]', {
+                    discipline,
+                    date: ride.date,
+                  })}
+                >
+                  <span class="when">{formatShortDay(ride.date)}</span>
+                  <span><SlotTag slot={r.slot} label={SLOT_LABELS[r.slot]} /></span>
+                  <span class="numbers">
+                    {formatKm(r.distanceM)} · {formatMeters(r.elevationGainM)}
+                  </span>
+                </a>
+              </li>
+            {/each}
+          {/each}
+        </ul>
+      </section>
+    {/each}
+    {#if weeks.length > shown}
+      <button type="button" class="more" onclick={() => (shown += WEEKS_STEP)}>
+        Voir plus de semaines
+      </button>
+    {/if}
+  {/if}
+</main>
+
+<style>
+  .top {
+    background: var(--bleu-profond);
+    color: #fff;
+  }
+  .banner {
+    padding: 8px 16px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-width: 720px;
+    margin: 0 auto;
+  }
+  .kicker {
+    color: var(--bleu-clair);
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 1.5px;
+  }
+  h1 {
+    margin: 0 0 6px;
+    font-size: 28px;
+    line-height: 1.1;
+    text-transform: uppercase;
+  }
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border-radius: 24px;
+    background: var(--voile);
+  }
+  .tabs button {
+    height: 44px;
+    border: 0;
+    border-radius: 20px;
+    background: transparent;
+    color: var(--bleu-profond);
+    font: inherit;
+    font-weight: 700;
+    font-size: 15px;
+    cursor: pointer;
+  }
+  .tabs button.on {
+    background: var(--bleu-profond);
+    color: #fff;
+  }
+  main {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 16px 12px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .week-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 0 4px;
+  }
+  h2 {
+    margin: 0;
+    font-size: 16px;
+  }
+  .week-head span {
+    font-size: 13px;
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    background: #fff;
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  li + li {
+    border-top: 1px solid var(--voile);
+  }
+  li a {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: center;
+    min-height: 44px;
+    padding: 10px 14px;
+    color: var(--bleu-profond);
+    text-decoration: none;
+  }
+  .when {
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .numbers {
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .state {
+    margin: 24px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .retry,
+  .more {
+    align-self: center;
+    min-height: 44px;
+    padding: 0 22px;
+    border: 1.5px solid var(--bleu-clair);
+    border-radius: 20px;
+    background: #fff;
+    color: var(--bleu-profond);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+</style>

@@ -1,0 +1,32 @@
+meta {
+  name: Sign in (admin account)
+  type: http
+  seq: 0
+}
+
+post {
+  url: {{baseUrl}}/api/auth/sign-in/email
+  body: json
+  auth: none
+}
+
+headers {
+  origin: {{baseUrl}}
+}
+
+body:json {
+  {
+    "email": "{{email}}",
+    "password": "{{password}}"
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  The member API (/api/public/*) requires a session. Members sign in with Slack in the browser; from Bruno, use an
+  admin account (set `email` and `password` in a secret environment variable). Bruno keeps the session cookie
+  for the following requests.
+}

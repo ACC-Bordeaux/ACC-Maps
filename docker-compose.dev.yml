@@ -24,6 +24,11 @@ services:
       SUPERADMIN_NAME: ${SUPERADMIN_NAME:-Super admin}
       # Slack bot token (optional): without it the Slack integration is off. From the .env at the repository root.
       SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN:-}
+      # Member sign-in with Slack (optional, the three go together): without it only the admin email + password works
+      SLACK_CLIENT_ID: ${SLACK_CLIENT_ID:-}
+      SLACK_CLIENT_SECRET: ${SLACK_CLIENT_SECRET:-}
+      SLACK_TEAM_ID: ${SLACK_TEAM_ID:-}
+      SLACK_WORKSPACE_DOMAIN: ${SLACK_WORKSPACE_DOMAIN:-}
     volumes:
       - ./data-dev:/data # app database (routes) + GPX: versioned, shared
       - ./data-local:/auth # authentication database: local, never versioned

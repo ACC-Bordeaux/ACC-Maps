@@ -42,7 +42,8 @@ describe('public routes API', () => {
       });
       expect(created.statusCode).toBe(201);
     }
-    return t;
+    // Members only: the public API is called with a session (any role)
+    return { ...t, app: { inject: admin } as unknown as typeof t.app, anon: t.app };
   }
 
   it('lists routes with pagination, newest first, without the stored file name', async () => {
@@ -109,7 +110,7 @@ describe('public routes API', () => {
     const res = await app.inject(new URL(link.url).pathname);
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toContain('application/gpx+xml');
-    expect(res.headers['content-disposition']).toContain('secret_1.gpx');
+    expect(res.headers['content-disposition']).toContain('parcours-001.gpx');
     expect(res.body).toBe(gpx(1));
   });
 
@@ -165,8 +166,18 @@ describe('public routes API', () => {
     }
   });
 
+  it('requires a session, but keeps the API description readable without one', async () => {
+    const { anon } = await setup(1);
+    for (const url of ['/api/public/routes', '/api/public/routes/1', '/api/public/routes/1/gpx']) {
+      const res = await anon.inject(url);
+      expect(res.statusCode).toBe(401);
+      expect(res.json().code).toBe('unauthenticated');
+    }
+    expect((await anon.inject('/api/public/openapi.yaml')).statusCode).toBe(200);
+  });
+
   it('does not open the admin API', async () => {
-    const { app } = await setup(1);
-    expect((await app.inject('/api/admin/routes')).statusCode).toBe(401);
+    const { anon } = await setup(1);
+    expect((await anon.inject('/api/admin/routes')).statusCode).toBe(401);
   });
 });

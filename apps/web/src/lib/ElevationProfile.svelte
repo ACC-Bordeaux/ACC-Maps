@@ -6,14 +6,21 @@
     profile,
     label,
     onhover,
+    highlights = [],
+    axis = false,
   }: {
     profile: ProfilePoint[];
     label: string;
     /** Hovered position as a proportion of the distance (0..1), null when hovering stops */
     onhover?: (fraction: number | null) => void;
+    /** Stretches of the route to shade (the climbs), in km */
+    highlights?: Array<{ fromKm: number; toKm: number }>;
+    /** Shows the 0 km / middle / total distance labels under the profile */
+    axis?: boolean;
   } = $props();
 
   const p = $derived(profilePath(profile, 600, 80));
+  const totalKm = $derived(profile.length ? profile[profile.length - 1]![0] : 0);
   let hover = $state<{ f: number; km: number; ele: number } | null>(null);
 
   function move(e: PointerEvent) {
@@ -49,6 +56,16 @@
       stroke-width="2"
       vector-effect="non-scaling-stroke"
     />
+    {#each highlights as h (h.fromKm)}
+      <rect
+        x={(h.fromKm / (totalKm || 1)) * 600}
+        y="0"
+        width={Math.max(2, ((h.toKm - h.fromKm) / (totalKm || 1)) * 600)}
+        height="80"
+        fill="var(--bleu-profond)"
+        opacity="0.22"
+      />
+    {/each}
   </svg>
   {#if hover}
     <div class="cursor" style="left: {hover.f * 100}%"></div>
@@ -57,8 +74,19 @@
     </div>
   {/if}
 </div>
+{#if axis && totalKm}
+  <div class="axis" aria-hidden="true">
+    <span>0 km</span><span>{Math.round(totalKm / 2)} km</span><span>{fmt.format(totalKm)} km</span>
+  </div>
+{/if}
 
 <style>
+  .axis {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+    font-size: 13px;
+  }
   .wrap {
     position: relative;
     touch-action: pan-y;

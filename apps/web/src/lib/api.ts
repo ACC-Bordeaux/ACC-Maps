@@ -40,7 +40,18 @@ export class ApiRequestError extends Error {
   }
 }
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
+/** Where to send a signed-out visitor: the admin sign-in by default, the member one for member pages. */
+function toAdminSignIn() {
+  const back = encodeURIComponent(location.pathname);
+  // eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() + query parameter
+  void goto(`${resolve('/login')}?redirect=${back}`);
+}
+
+export async function request<T>(
+  url: string,
+  init?: RequestInit,
+  onUnauthorized: () => void = toAdminSignIn,
+): Promise<T> {
   let res: Response;
   try {
     res = await fetch(url, init);
@@ -48,12 +59,8 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     throw new ApiRequestError('Serveur injoignable. Vérifiez la connexion et réessayez.', 0, null);
   }
   const body: unknown = await res.json().catch(() => null);
-  if (res.status === 401) {
-    // Session expired: back to the sign-in page, then to the current page
-    const back = encodeURIComponent(location.pathname);
-    // eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() + query parameter
-    void goto(`${resolve('/login')}?redirect=${back}`);
-  }
+  // Session expired: back to the sign-in page, then to the current page
+  if (res.status === 401) onUnauthorized();
   if (!res.ok) {
     const err = body as ApiError | null;
     throw new ApiRequestError(err?.error ?? `Erreur ${res.status}`, res.status, err);

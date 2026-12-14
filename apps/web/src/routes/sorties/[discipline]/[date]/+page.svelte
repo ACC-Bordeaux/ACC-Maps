@@ -1,0 +1,376 @@
+<script lang="ts">
+  import { page } from '$app/state';
+  import { resolve } from '$app/paths';
+  import {
+    DISCIPLINES,
+    DISCIPLINE_LABELS,
+    GROUP_RIDE_DAY_LABELS,
+    RELIEF_LABELS,
+    type PublicGroupRide,
+  } from '@accmaps/shared';
+  import { ApiRequestError } from '../../../../lib/api.js';
+  import CounterHelp from '../../../../lib/CounterHelp.svelte';
+  import ElevationProfile from '../../../../lib/ElevationProfile.svelte';
+  import {
+    formatInt,
+    formatKm,
+    formatLocalMoment,
+    formatLongDate,
+    formatPublishedAt,
+  } from '../../../../lib/format.js';
+  import { getPublicGroupRide, publicGpxUrl } from '../../../../lib/member-api.js';
+  import MemberHeader from '../../../../lib/MemberHeader.svelte';
+  import SlotTag from '../../../../lib/SlotTag.svelte';
+  import TrackPreview from '../../../../lib/TrackPreview.svelte';
+  let { data } = $props();
+
+  let ride = $state<PublicGroupRide | null>(null);
+  let notFound = $state(false);
+  let error = $state<string | null>(null);
+  let helpOpen = $state(false);
+
+  $effect(() => {
+    const { discipline, date } = page.params;
+    ride = null;
+    notFound = false;
+    error = null;
+    const known = DISCIPLINES.find((d) => d === discipline);
+    if (!known || !date) {
+      notFound = true;
+      return;
+    }
+    getPublicGroupRide(known, date)
+      .then((r) => (ride = r))
+      .catch((e: unknown) => {
+        if (e instanceof ApiRequestError && e.status === 404) notFound = true;
+        else
+          error = e instanceof ApiRequestError ? e.message : 'Impossible de charger cette sortie.';
+      });
+  });
+
+  const announcement = $derived(ride?.announcement ?? null);
+  const count = $derived(ride?.routes.length ?? 0);
+</script>
+
+<svelte:head>
+  <title>{ride ? `Sortie du ${formatLongDate(ride.date)}` : 'Sortie du club'} · ACC Bordeaux</title>
+</svelte:head>
+
+{#if notFound}
+  <MemberHeader user={data.user} />
+  <main class="state">
+    <h1>Sortie introuvable</h1>
+    <p>Cette sortie n'existe plus : elle a peut-être été supprimée de la planification.</p>
+    <a class="btn" href={resolve('/parcours')}>Voir tous les parcours du club</a>
+  </main>
+{:else if error}
+  <MemberHeader user={data.user} />
+  <main class="state" role="alert"><p>{error}</p></main>
+{:else if !ride}
+  <MemberHeader user={data.user} />
+  <main class="state" role="status"><p>Chargement de la sortie…</p></main>
+{:else}
+  <div class="hero">
+    <MemberHeader user={data.user} />
+    <div class="hero-body">
+      <span class="group">Groupe du {GROUP_RIDE_DAY_LABELS[ride.day].toLowerCase()}</span>
+      <span class="kind">
+        Sortie du club{ride.discipline !== 'road' ? ` · ${DISCIPLINE_LABELS[ride.discipline]}` : ''}
+      </span>
+      <h1>{formatLongDate(ride.date)}</h1>
+      {#if announcement?.publishedAt}
+        <p class="when">
+          Publiée dans #{announcement.channelName} · {formatPublishedAt(announcement.publishedAt)}
+        </p>
+      {:else if announcement?.scheduledFor}
+        <p class="when">
+          Publication prévue dans #{announcement.channelName} · {formatLocalMoment(
+            announcement.scheduledFor,
+          )}
+        </p>
+      {/if}
+    </div>
+  </div>
+
+  <main class="content">
+    <p class="intro">
+      {#if count > 1}Deux parcours au choix pour cette sortie. Télécharge celui que tu fais et
+        charge-le sur ton compteur.{:else}Un seul parcours pour cette sortie. Télécharge-le et
+        charge-le sur ton compteur.{/if}
+    </p>
+
+    {#each ride.routes as { slot, route, profile, gpxUrl } (slot)}
+      <article
+        class="ride-card"
+        aria-label="{route.name}, {slot.endsWith('_short') ? 'courte' : 'longue'}"
+      >
+        <div class="mini-map">
+          <TrackPreview
+            track={route.thumb}
+            label="Tracé du {route.name}"
+            width={320}
+            height={170}
+            stroke={3.5}
+          />
+          <span class="slot-wrap">
+            <SlotTag {slot} label={slot.endsWith('_short') ? 'Courte' : 'Longue'} />
+          </span>
+        </div>
+        <div class="card-body">
+          <div class="title">
+            <h2>{route.name}</h2>
+            <span class="meta">
+              {[
+                DISCIPLINE_LABELS[route.discipline],
+                route.relief ? RELIEF_LABELS[route.relief] : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </div>
+          <dl class="stats">
+            <div>
+              <dt>Distance</dt>
+              <dd>{formatKm(route.distanceM)}</dd>
+            </div>
+            <div>
+              <dt>Dénivelé +</dt>
+              <dd>
+                {route.elevationGainM === null ? '—' : `${formatInt(route.elevationGainM)} m`}
+              </dd>
+            </div>
+          </dl>
+          {#if profile.length > 1}
+            <div class="profile">
+              <ElevationProfile {profile} label="Profil altimétrique du {route.name}" />
+            </div>
+          {/if}
+          {#if gpxUrl}
+            <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- file download, not a page -->
+            <a class="btn primary" href={publicGpxUrl(route.id)} download>
+              <svg
+                viewBox="0 0 24 24"
+                width="22"
+                height="22"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 4v11M7 11l5 5 5-5M5 20h14" />
+              </svg>
+              Télécharger le GPX
+            </a>
+          {:else}
+            <p class="missing" role="status">Le fichier GPX n'est pas disponible pour le moment.</p>
+          {/if}
+          <a class="btn ghost" href={resolve('/parcours/[id]', { id: String(route.id) })}>
+            Voir le détail du parcours
+          </a>
+        </div>
+      </article>
+    {/each}
+
+    <section class="help ride-card">
+      <button
+        type="button"
+        class="help-toggle"
+        aria-expanded={helpOpen}
+        aria-controls="counter-help"
+        onclick={() => (helpOpen = !helpOpen)}
+      >
+        Comment l'envoyer sur mon compteur
+        <span aria-hidden="true">{helpOpen ? '−' : '+'}</span>
+      </button>
+      {#if helpOpen}<div id="counter-help" class="help-body"><CounterHelp /></div>{/if}
+    </section>
+
+    <a class="all" href={resolve('/parcours')}>Voir tous les parcours du club →</a>
+  </main>
+{/if}
+
+<style>
+  .hero {
+    background: var(--bleu-profond);
+    color: #fff;
+  }
+  .hero-body {
+    padding: 14px 16px 28px;
+    max-width: 720px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .group {
+    padding: 4px 14px;
+    border-radius: 16px;
+    background: var(--bleu-clair);
+    color: var(--bleu-profond);
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .kind {
+    font-size: 18px;
+    margin-top: 4px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 32px;
+    line-height: 1.1;
+    text-transform: uppercase;
+  }
+  .when {
+    margin: 6px 0 0;
+    font-size: 15px;
+    opacity: 0.9;
+  }
+  .content {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 16px 12px 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .intro {
+    margin: 0 4px;
+    font-size: 16px;
+    line-height: 1.3;
+  }
+  .ride-card {
+    background: #fff;
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  .mini-map {
+    position: relative;
+    height: 170px;
+    background: var(--bleu-clair);
+    padding: 12px;
+    box-sizing: border-box;
+  }
+  .slot-wrap {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+  }
+  .slot-wrap :global(.tag) {
+    font-size: 14px;
+    padding: 6px 16px;
+    border-radius: 20px;
+    margin: 0;
+  }
+  .card-body {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .title {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  h2 {
+    margin: 0;
+    font-size: 22px;
+    text-transform: uppercase;
+  }
+  .meta {
+    font-size: 15px;
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin: 0;
+  }
+  .stats div {
+    background: var(--voile);
+    border-radius: 12px;
+    padding: 10px 14px;
+  }
+  dt {
+    font-size: 14px;
+  }
+  dd {
+    margin: 2px 0 0;
+    font-weight: 700;
+    font-size: 22px;
+  }
+  .btn {
+    min-height: 52px;
+    border-radius: 26px;
+    justify-content: center;
+    font-size: 17px;
+    height: auto;
+  }
+  .btn.primary {
+    background: var(--bleu-profond);
+    color: #fff;
+  }
+  .btn.ghost {
+    background: #fff;
+    border: 1.5px solid var(--bleu-profond);
+    color: var(--bleu-profond);
+  }
+  .missing {
+    margin: 0;
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 1.5px dashed var(--bleu-profond);
+    font-size: 15px;
+  }
+  .help-toggle {
+    width: 100%;
+    min-height: 64px;
+    padding: 0 20px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    text-align: left;
+  }
+  .help-toggle span {
+    font-size: 26px;
+  }
+  .help-body {
+    padding: 0 16px 16px;
+  }
+  .all {
+    align-self: center;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    color: var(--bleu-profond);
+    font-weight: 700;
+    font-size: 17px;
+  }
+  .state {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 40px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .state h1 {
+    font-size: 26px;
+  }
+  .state p {
+    margin: 0;
+  }
+</style>

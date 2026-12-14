@@ -1,0 +1,22 @@
+meta {
+  name: Group ride
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/public/group-rides/road/{{rideDate}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.routes: isArray
+}
+
+docs {
+  The ride of a day (a Wednesday, Saturday or Sunday): short and long routes with profile and GPX link, and the
+  Slack announcement (channel, published or planned moment). Set `rideDate` (YYYY-MM-DD) in the environment.
+  404 `group_ride_not_found` when nothing is scheduled that day.
+}

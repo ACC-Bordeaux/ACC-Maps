@@ -1,6 +1,6 @@
 import { loadConfig } from './config.js';
 import { APP_MIGRATIONS_DIR, AUTH_MIGRATIONS_DIR, migrate, openDb } from './db.js';
-import { buildApp, buildGpxCheck, buildSlackDispatch } from './app.js';
+import { buildApp, buildGpxCheck, buildRouteService, buildSlackDispatch } from './app.js';
 import { scheduleGpxCheck } from './group-rides/infrastructure/gpx-check-job.js';
 import { scheduleSlackDispatch } from './slack/infrastructure/slack-send-job.js';
 import { ensureSuperAdmin } from './auth/bootstrap.js';
@@ -21,6 +21,10 @@ if (applied.length) app.log.info({ applied }, 'migrations applied');
 const superAdmin = await ensureSuperAdmin(config, authDb);
 if (superAdmin === 'created')
   app.log.info({ email: config.SUPERADMIN_EMAIL }, 'super admin created');
+
+// Routes imported before slopes and climbs existed get them from their GPX file (once, then nothing to do)
+const terrainFilled = await buildRouteService(config, db).backfillTerrain();
+if (terrainFilled) app.log.info({ routes: terrainFilled }, 'slopes and climbs computed');
 
 // Safeguard: a route scheduled for a coming group ride must still have its GPX file
 const stopGpxCheck =
