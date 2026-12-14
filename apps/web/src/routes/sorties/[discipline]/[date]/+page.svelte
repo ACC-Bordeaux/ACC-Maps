@@ -6,7 +6,9 @@
     DISCIPLINE_LABELS,
     GROUP_RIDE_DAY_LABELS,
     RELIEF_LABELS,
+    type LatLon,
     type PublicGroupRide,
+    type Slot,
   } from '@accmaps/shared';
   import { ApiRequestError } from '../../../../lib/api.js';
   import CounterHelp from '../../../../lib/CounterHelp.svelte';
@@ -18,6 +20,7 @@
     formatLongDate,
     formatPublishedAt,
   } from '../../../../lib/format.js';
+  import { trackPosition } from '../../../../lib/geo.js';
   import { getPublicGroupRide, publicRideGpxUrl } from '../../../../lib/member-api.js';
   import MemberHeader from '../../../../lib/MemberHeader.svelte';
   import SlotTag from '../../../../lib/SlotTag.svelte';
@@ -28,6 +31,8 @@
   let notFound = $state(false);
   let error = $state<string | null>(null);
   let helpOpen = $state(false);
+  /** Position hovered on a card's elevation profile, shown on that card's map */
+  let cursors = $state<Partial<Record<Slot, LatLon | null>>>({});
 
   $effect(() => {
     const { discipline, date } = page.params;
@@ -105,7 +110,12 @@
         aria-label="{route.name}, {slot.endsWith('_short') ? 'courte' : 'longue'}"
       >
         <div class="mini-map">
-          <TrackMap {track} label="Carte du {route.name}" draggable={false} />
+          <TrackMap
+            {track}
+            label="Carte du {route.name}"
+            cursor={cursors[slot] ?? null}
+            draggable={false}
+          />
           <span class="slot-wrap">
             <SlotTag {slot} label={slot.endsWith('_short') ? 'Courte' : 'Longue'} />
           </span>
@@ -136,7 +146,11 @@
           </dl>
           {#if profile.length > 1}
             <div class="profile">
-              <ElevationProfile {profile} label="Profil altimétrique du {route.name}" />
+              <ElevationProfile
+                {profile}
+                label="Profil altimétrique du {route.name}"
+                onhover={(f) => (cursors[slot] = f === null ? null : trackPosition(track, f))}
+              />
             </div>
           {/if}
           {#if gpxUrl}
