@@ -34,7 +34,7 @@
   }
 </script>
 
-<svelte:head><title>Connexion · Espace admin ACC</title></svelte:head>
+<svelte:head><title>Connexion · ACC Maps admin</title></svelte:head>
 
 <main>
   <form onsubmit={submit}>

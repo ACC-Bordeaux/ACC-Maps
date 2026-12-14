@@ -271,29 +271,32 @@
   const slotLength = (slot: Slot) => (slot.endsWith('_short') ? 'short' : 'long');
 </script>
 
-<svelte:head><title>Planification · Espace admin ACC</title></svelte:head>
+<svelte:head><title>Planification · ACC Maps admin</title></svelte:head>
 
 <header class="head">
   <div>
     <h1>Planification</h1>
     <span class="kicker">{formatPeriod(from, to)}</span>
   </div>
-  <div class="tabs" role="group" aria-label="Pratique">
-    {#each ENABLED_DISCIPLINES as d (d)}
-      <button
-        type="button"
-        class="tab"
-        class:on={discipline === d}
-        aria-pressed={discipline === d}
-        onclick={() => {
-          discipline = d;
-          selected = null;
-        }}
-      >
-        {DISCIPLINE_LABELS[d]}
-      </button>
-    {/each}
-  </div>
+  <!-- A single enabled discipline leaves nothing to choose: no tab -->
+  {#if ENABLED_DISCIPLINES.length > 1}
+    <div class="tabs" role="group" aria-label="Pratique">
+      {#each ENABLED_DISCIPLINES as d (d)}
+        <button
+          type="button"
+          class="tab"
+          class:on={discipline === d}
+          aria-pressed={discipline === d}
+          onclick={() => {
+            discipline = d;
+            selected = null;
+          }}
+        >
+          {DISCIPLINE_LABELS[d]}
+        </button>
+      {/each}
+    </div>
+  {/if}
 </header>
 
 <div class="pager" role="group" aria-label="Période affichée">

@@ -93,7 +93,7 @@
   }
 </script>
 
-<svelte:head><title>{route.name} · Espace admin ACC</title></svelte:head>
+<svelte:head><title>{route.name} · ACC Maps admin</title></svelte:head>
 
 <a class="back" href={resolve('/admin/routes')}>← Bibliothèque des parcours</a>
 <div class="head">

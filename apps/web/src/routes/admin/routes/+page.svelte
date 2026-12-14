@@ -61,7 +61,7 @@
   }
 </script>
 
-<svelte:head><title>Parcours · Espace admin ACC</title></svelte:head>
+<svelte:head><title>Parcours · ACC Maps admin</title></svelte:head>
 
 <header>
   <div>
@@ -71,8 +71,7 @@
     <h1>Bibliothèque des parcours</h1>
   </div>
   <div class="header-actions">
-    <a class="btn ghost" href={resolve('/admin/routes/import')}>Importer un dossier</a>
-    <a class="btn new-desktop" href={resolve('/admin/routes/new')}>+ Nouveau parcours</a>
+    <a class="btn new-desktop" href={resolve('/admin/routes/import')}>+ Nouveaux parcours</a>
   </div>
 </header>
 
@@ -84,7 +83,7 @@
   <section class="empty">
     <h2>Aucun parcours pour l'instant</h2>
     <p>Importez un fichier GPX pour constituer le catalogue.</p>
-    <a class="btn" href={resolve('/admin/routes/new')}>Ajouter le premier parcours</a>
+    <a class="btn" href={resolve('/admin/routes/import')}>Ajouter le premier parcours</a>
   </section>
 {:else}
   <section class="filters" aria-label="Filtres">
@@ -186,7 +185,7 @@
       <li class="muted none">Aucun parcours ne correspond aux filtres.</li>
     {/each}
   </ul>
-  <a class="fab" href={resolve('/admin/routes/new')}>
+  <a class="fab" href={resolve('/admin/routes/import')}>
     <svg
       viewBox="0 0 24 24"
       width="20"
@@ -199,7 +198,7 @@
     >
       <path d="M12 5v14M5 12h14" />
     </svg>
-    Nouveau parcours
+    Nouveaux parcours
   </a>
   <section class="table-card" aria-label="Liste des parcours">
     <table>

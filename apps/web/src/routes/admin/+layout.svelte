@@ -49,12 +49,6 @@
       icon: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',
     },
     {
-      href: '/admin/routes/new' as const,
-      label: 'Ajouter un parcours',
-      short: 'Ajouter',
-      icon: 'M12 5v14M5 12h14',
-    },
-    {
       href: '/admin/slack' as const,
       label: 'Paramétrage Slack',
       short: 'Slack',
@@ -387,7 +381,7 @@
       bottom: 0;
       z-index: 15;
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 0;
       padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
       background: #fff;

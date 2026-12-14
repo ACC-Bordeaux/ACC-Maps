@@ -40,13 +40,13 @@
   }
 </script>
 
-<svelte:head><title>Connexion · Parcours ACC Bordeaux</title></svelte:head>
+<svelte:head><title>Connexion · ACC Maps</title></svelte:head>
 
 <div class="page">
   <main>
     <div class="brand">
       <img src={logo} alt="ACC Bordeaux" height="64" width="120" />
-      <span>PARCOURS</span>
+      <span>MAPS</span>
     </div>
 
     <svg class="deco" viewBox="0 0 320 200" width="230" height="144" aria-hidden="true">

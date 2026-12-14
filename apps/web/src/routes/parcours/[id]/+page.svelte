@@ -76,7 +76,7 @@
   }
 </script>
 
-<svelte:head><title>{route ? route.name : 'Parcours'} · ACC Bordeaux</title></svelte:head>
+<svelte:head><title>{route ? route.name : 'Parcours'} · ACC Maps</title></svelte:head>
 
 <MemberHeader user={data.user} back="/parcours" />
 

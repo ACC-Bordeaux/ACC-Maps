@@ -224,7 +224,7 @@
   }
 </script>
 
-<svelte:head><title>Paramétrage Slack · ACC Admin</title></svelte:head>
+<svelte:head><title>Paramétrage Slack · ACC Maps admin</title></svelte:head>
 
 {#if toast}
   <Toast kind={toast.kind} onclose={() => (toast = null)}>{toast.text}</Toast>
@@ -445,7 +445,7 @@
             <div class="msg-row">
               <div class="avatar" aria-hidden="true">ACC</div>
               <div class="msg-body">
-                <span><b>ACC Parcours</b> <span class="time">{hm(draft.sendTime)}</span></span>
+                <span><b>ACC Maps</b> <span class="time">{hm(draft.sendTime)}</span></span>
                 <span class="text">{preview?.text ?? '…'}</span>
               </div>
             </div>

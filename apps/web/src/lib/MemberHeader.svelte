@@ -62,9 +62,9 @@
         </svg>
       </button>
     {/if}
-    <a class="brand" href={resolve('/parcours')} aria-label="ACC Bordeaux — Parcours, accueil">
+    <a class="brand" href={resolve('/parcours')} aria-label="ACC Maps, accueil">
       <img src={logo} alt="" height="44" width="82" />
-      <span>PARCOURS</span>
+      <span>MAPS</span>
     </a>
   </div>
   <div class="right">
@@ -199,7 +199,7 @@
   .admin-link:hover {
     background: rgba(255, 255, 255, 0.12);
   }
-  /* Narrow phones: the "PARCOURS" label makes room for the admin button */
+  /* Narrow phones: the "MAPS" label makes room for the admin button */
   @media (max-width: 480px) {
     .has-admin .brand span {
       display: none;
