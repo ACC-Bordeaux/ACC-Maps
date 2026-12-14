@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Discipline } from '@accmaps/shared';
@@ -32,7 +33,7 @@ function fakeRepo(routes: Record<number, Discipline>) {
         discipline: 'road',
         date: '2026-01-10',
         day: 'sat',
-        routes: [{ slot: 'sat_long', route: { id: 2 } as never }],
+        routes: [{ slot: 'sat', route: { id: 2 } as never }],
       },
     ],
     setRoute(discipline, a) {
@@ -59,16 +60,14 @@ describe('group ride service', () => {
     const { repo, written } = fakeRepo({ 1: 'road' });
     const service = createGroupRideService({ repo, today });
     service.setRoute('road', '2027-01-06', 'wed_short', 1); // Wednesday
-    service.setRoute('road', '2027-01-09', 'sat_long', 1); // Saturday
+    service.setRoute('road', '2027-01-09', 'sat', 1); // Saturday
     service.setRoute('road', '2027-01-10', 'sun_short', 1); // Sunday
     expect(written.map((w) => w.day)).toEqual(['wed', 'sat', 'sun']);
   });
 
   it('keeps Saturday and Sunday apart', () => {
     const service = createGroupRideService({ repo: fakeRepo({ 1: 'road' }).repo, today });
-    expect(() => service.setRoute('road', '2027-01-10', 'sat_short', 1)).toThrow(
-      InvalidGroupRideError,
-    );
+    expect(() => service.setRoute('road', '2027-01-10', 'sat', 1)).toThrow(InvalidGroupRideError);
     expect(() => service.setRoute('road', '2027-01-09', 'sun_short', 1)).toThrow(
       InvalidGroupRideError,
     );
@@ -120,7 +119,7 @@ describe('group ride service', () => {
     expect(result.created).toBe(2);
     expect(written).toEqual([
       { date: '2027-01-06', day: 'wed', slot: 'wed_short', routeId: 1 },
-      { date: '2027-01-09', day: 'sat', slot: 'sat_long', routeId: 2 },
+      { date: '2027-01-09', day: 'sat', slot: 'sat', routeId: 2 },
     ]);
   });
 
@@ -174,6 +173,65 @@ describe('weekend slots migration', () => {
       'sat_long',
       'sun_long',
     ]);
+    db.close();
+  });
+});
+
+describe('single Saturday ride migration', () => {
+  it('merges the Saturday slots of routes and group rides into `sat`', () => {
+    // Everything up to 0006 in a scratch folder, then 0007 on the data written in between
+    const before = mkdtempSync(join(tmpdir(), 'accmaps-mig-'));
+    for (const f of readdirSync(APP_MIGRATIONS_DIR).filter((f) => f < '0007')) {
+      copyFileSync(join(APP_MIGRATIONS_DIR, f), join(before, f));
+    }
+    const db = openDb(':memory:');
+    migrate(db, before);
+    rmSync(before, { recursive: true });
+    const ins = db.prepare(
+      `INSERT INTO routes (name, discipline, slots, file_name, file_key, file_sha256, file_size,
+         distance_m, outbound_direction, is_loop, point_count, track, thumb, profile)
+       VALUES (?, 'road', ?, 'a.gpx', ?, ?, 1, 1, 'N', 1, 1, '[]', '[]', '[]')`,
+    );
+    ins.run(
+      'both',
+      JSON.stringify(['wed_short', 'sat_short', 'sun_short', 'sat_long']),
+      'k1',
+      's1',
+    );
+    ins.run('long', JSON.stringify(['sat_long', 'sun_long']), 'k2', 's2');
+    ins.run('none', JSON.stringify(['wed_long']), 'k3', 's3');
+    db.exec(
+      `INSERT INTO group_rides (id, discipline, date, day) VALUES
+         (1, 'road', '2026-01-10', 'sat'), (2, 'road', '2026-01-17', 'sat'), (3, 'road', '2026-01-18', 'sun');
+       INSERT INTO group_ride_routes (group_ride_id, slot, route_id) VALUES
+         (1, 'sat_short', 1), (1, 'sat_long', 2), (2, 'sat_long', 2), (3, 'sun_short', 1);
+       INSERT INTO slack_settings (discipline, day, channel_id, channel_name, send_offset_days, send_time, template, updated_at)
+       VALUES ('road', 'sat', 'C1', 'c', 1, '18:00', 'Courte : {parcours_court}', '2026-01-01T00:00:00Z'),
+              ('road', 'sun', 'C1', 'c', 1, '12:00', 'Courte : {parcours_court}', '2026-01-01T00:00:00Z');`,
+    );
+    db.exec(readFileSync(join(APP_MIGRATIONS_DIR, '0007_single_saturday_ride.sql'), 'utf8'));
+
+    const slots = (
+      db.prepare('SELECT slots FROM routes ORDER BY id').all() as { slots: string }[]
+    ).map((r) => JSON.parse(r.slots));
+    expect(slots).toEqual([['wed_short', 'sat', 'sun_short'], ['sat', 'sun_long'], ['wed_long']]);
+    const rides = db
+      .prepare(
+        'SELECT group_ride_id AS g, slot, route_id AS r FROM group_ride_routes ORDER BY g, slot',
+      )
+      .all();
+    // Both Saturday routes of ride 1: the short one is kept
+    expect(rides).toEqual([
+      { g: 1, slot: 'sat', r: 1 },
+      { g: 2, slot: 'sat', r: 2 },
+      { g: 3, slot: 'sun_short', r: 1 },
+    ]);
+    const templates = db.prepare('SELECT day, template FROM slack_settings ORDER BY day').all() as {
+      day: string;
+      template: string;
+    }[];
+    expect(templates[0]!.template).toContain('{parcours}');
+    expect(templates[1]!.template).toBe('Courte : {parcours_court}');
     db.close();
   });
 });
@@ -259,7 +317,7 @@ describe('group rides API', () => {
     expect(groupRides[0]!.routes.map((r) => r.route.id)).toEqual([b, b]);
     expect(await list('2027-02-01', '2027-02-28')).toEqual([]);
 
-    await put('sat_short', a, '2027-01-09');
+    await put('sat', a, '2027-01-09');
     await put('sun_long', a, '2027-01-10');
     expect((await list('2027-01-09', '2027-01-10')).map((o) => o.day)).toEqual(['sat', 'sun']);
 
@@ -410,7 +468,7 @@ describe('group rides API', () => {
     const { api, create, put } = await setup();
     const a = await create('Parcours A', 0);
     expect((await put('wed_short', a, '2027-01-07')).statusCode).toBe(400); // Thursday
-    expect((await put('sat_short', a, '2027-01-10')).statusCode).toBe(400); // Sunday
+    expect((await put('sat', a, '2027-01-10')).statusCode).toBe(400); // Sunday
     expect((await put('nope', a, '2027-01-06')).statusCode).toBe(400);
     expect((await put('wed_short', a, '2027-01-06', 'bmx')).statusCode).toBe(400);
     expect((await put('wed_short', 999, '2027-01-06')).statusCode).toBe(404);
@@ -436,7 +494,7 @@ describe('group rides API', () => {
     const a = await create('Parcours A', 0);
     const b = await create('Parcours B', 0.1);
     await put('wed_short', a, '2026-01-07');
-    await put('sat_long', b, '2026-01-10');
+    await put('sat', b, '2026-01-10');
     await put('sun_short', a, '2026-01-11');
 
     const dup = (payload: object) =>
@@ -497,13 +555,7 @@ describe('autofill', () => {
 
   it('lists empty slots in order, skipping taken ones', () => {
     const slots = emptySlots(week, new Set(['2027-01-06|wed_long']));
-    expect(slots.map((s) => s.slot)).toEqual([
-      'wed_short',
-      'sat_short',
-      'sat_long',
-      'sun_short',
-      'sun_long',
-    ]);
+    expect(slots.map((s) => s.slot)).toEqual(['wed_short', 'sat', 'sun_short', 'sun_long']);
   });
 
   it('proposes never-scheduled routes first, then the oldest, matching the slot', () => {
@@ -513,7 +565,7 @@ describe('autofill', () => {
         { id: 1, slots: ['wed_short'], lastDate: '2026-12-01' },
         { id: 2, slots: ['wed_short'], lastDate: null },
         { id: 3, slots: ['wed_short'], lastDate: '2026-06-01' },
-        { id: 4, slots: ['sat_long'], lastDate: null }, // wrong slot
+        { id: 4, slots: ['sat'], lastDate: null }, // wrong slot
       ],
       new Set(),
     );
@@ -578,7 +630,7 @@ describe('autofill', () => {
     expect(by).toMatchObject({
       wed_short: [2, 2],
       wed_long: [1, 2],
-      sat_short: [0, 1],
+      sat: [0, 1],
       sun_long: [0, 1],
     });
   });
@@ -599,8 +651,8 @@ describe('autofill', () => {
     ];
     const service = createGroupRideService({ repo, today: () => '2027-01-06' });
     const result = service.autofill('road', '2027-01-04', '2027-01-10');
-    // Wed short is manual (kept); wed long gets route 2; the 4 weekend slots have no candidate
+    // Wed short is manual (kept); wed long gets route 2; the 3 weekend slots (one Saturday, two Sunday) have no candidate
     expect(written).toEqual([{ date: '2027-01-06', day: 'wed', slot: 'wed_long', routeId: 2 }]);
-    expect(result).toEqual({ filled: 1, unfilled: 4 });
+    expect(result).toEqual({ filled: 1, unfilled: 3 });
   });
 });

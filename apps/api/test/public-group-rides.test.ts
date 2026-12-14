@@ -39,7 +39,7 @@ describe('member API: group ride page, filters, terrain', () => {
     };
     const short = await create(1, 'road', ['wed_short']);
     const long = await create(2, 'road', ['wed_long']);
-    await create(3, 'gravel', ['sat_long']);
+    await create(3, 'gravel', ['sat']);
     const put = (date: string, slot: string, routeId: number) =>
       admin({
         method: 'PUT',

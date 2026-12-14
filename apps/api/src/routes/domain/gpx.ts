@@ -162,11 +162,13 @@ export function classifyRelief(distanceM: number, gainM: number): Relief {
 /** Indicative thresholds inferred from the mockup; the mapper stays free to tick something else. */
 export function suggestSlots(distanceM: number): Slot[] {
   const km = distanceM / 1000;
-  if (km < 50) return ['wed_short'];
-  if (km < 70) return ['wed_long'];
-  if (km < 90) return ['sat_short', 'sun_short'];
-  if (km <= 130) return ['sat_long', 'sun_long'];
-  return [];
+  const slots: Slot[] = [];
+  if (km < 50) slots.push('wed_short');
+  else if (km < 70) slots.push('wed_long');
+  if (km >= 60 && km < 80) slots.push('sat'); // the single Saturday ride: about 70 km
+  if (km >= 70 && km < 90) slots.push('sun_short');
+  else if (km >= 90 && km <= 130) slots.push('sun_long');
+  return slots;
 }
 
 /** The club's file naming convention is French: 08112026_route_82km_813d.gpx (route = road, vtt = mtb). */

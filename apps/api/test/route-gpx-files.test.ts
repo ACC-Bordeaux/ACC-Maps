@@ -12,9 +12,14 @@ const ride = (date: string, day: GroupRide['day'], slots: GroupRide['routes'][nu
 
 describe('attachment names', () => {
   it('names the files after the date (DDMMYYYY) and the length', () => {
-    expect(attachmentsOf(ride('2026-12-05', 'sat', ['sat_short', 'sat_long']))).toEqual([
-      { routeId: 1, filename: 'ACC_05122026_court.gpx' },
-      { routeId: 2, filename: 'ACC_05122026_long.gpx' },
+    expect(attachmentsOf(ride('2026-12-06', 'sun', ['sun_short', 'sun_long']))).toEqual([
+      { routeId: 1, filename: 'ACC_06122026_court.gpx' },
+      { routeId: 2, filename: 'ACC_06122026_long.gpx' },
+    ]);
+  });
+  it('gives the single Saturday ride no length', () => {
+    expect(attachmentsOf(ride('2026-12-05', 'sat', ['sat']))).toEqual([
+      { routeId: 1, filename: 'ACC_05122026.gpx' },
     ]);
   });
   it('keeps the leading zeros of the day and the month', () => {

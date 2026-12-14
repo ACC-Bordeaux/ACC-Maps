@@ -38,7 +38,7 @@ const querySchema = z.object({
   /** Name or route number */
   q: z.string().trim().max(100).optional(),
   relief: z.enum(RELIEFS).optional(),
-  /** Comma-separated slots, any of them (e.g. `wed_short,sat_short`) */
+  /** Comma-separated slots, any of them (e.g. `wed_short,sat`) */
   slots: z
     .string()
     .optional()

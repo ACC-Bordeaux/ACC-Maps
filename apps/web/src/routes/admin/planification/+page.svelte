@@ -17,6 +17,7 @@
     GROUP_RIDE_SLOTS,
     SLOT_GROUP_RIDE_DAY,
     SLOT_LABELS,
+    SLOT_LENGTH_LABELS,
     lastPlannableDate,
   } from '@accmaps/shared';
   import {
@@ -46,7 +47,6 @@
   } from '../../../lib/planning.js';
 
   const WEEKS = 4;
-  const LENGTH_LABELS = { short: 'Court', long: 'Long' } as const;
 
   // One calendar per discipline (road, gravel, mtb)
   let discipline = $state<Discipline>('road');
@@ -267,8 +267,6 @@
     actionError = null;
     selected = { date, day };
   }
-
-  const slotLength = (slot: Slot) => (slot.endsWith('_short') ? 'short' : 'long');
 </script>
 
 <svelte:head><title>Planification · ACC Maps admin</title></svelte:head>
@@ -509,7 +507,7 @@
               {@const route = bySlot.get(slot)}
               {#if route}
                 <span class="item">
-                  <span class="tag slot slot-{slot}">{LENGTH_LABELS[slotLength(slot)]}</span>
+                  <span class="tag slot slot-{slot}">{SLOT_LENGTH_LABELS[slot]}</span>
                   <span class="text">
                     <strong>{route.name}</strong>
                     <span>{formatKm(route.distanceM)} · {formatMeters(route.elevationGainM)}</span>
@@ -517,12 +515,12 @@
                 </span>
               {:else if cell.date >= todayDate && cell.date <= limitDate}
                 <span class="item add">
-                  <span class="tag slot slot-{slot}">{LENGTH_LABELS[slotLength(slot)]}</span>
+                  <span class="tag slot slot-{slot}">{SLOT_LENGTH_LABELS[slot]}</span>
                   <span class="text"><strong>+ Ajouter un parcours</strong></span>
                 </span>
               {:else}
                 <span class="item none">
-                  <span class="tag slot slot-{slot}">{LENGTH_LABELS[slotLength(slot)]}</span>
+                  <span class="tag slot slot-{slot}">{SLOT_LENGTH_LABELS[slot]}</span>
                   <span class="text">Aucun parcours</span>
                 </span>
               {/if}

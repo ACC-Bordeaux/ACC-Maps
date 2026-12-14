@@ -107,7 +107,11 @@
     {#each ride.routes as { slot, route, track, profile, gpxUrl } (slot)}
       <article
         class="ride-card"
-        aria-label="{route.name}, {slot.endsWith('_short') ? 'courte' : 'longue'}"
+        aria-label="{route.name}, {slot === 'sat'
+          ? 'parcours du jour'
+          : slot.endsWith('_short')
+            ? 'courte'
+            : 'longue'}"
       >
         <div class="mini-map">
           <TrackMap
@@ -117,7 +121,10 @@
             draggable={false}
           />
           <span class="slot-wrap">
-            <SlotTag {slot} label={slot.endsWith('_short') ? 'Courte' : 'Longue'} />
+            <SlotTag
+              {slot}
+              label={slot === 'sat' ? 'Parcours' : slot.endsWith('_short') ? 'Courte' : 'Longue'}
+            />
           </span>
         </div>
         <div class="card-body">

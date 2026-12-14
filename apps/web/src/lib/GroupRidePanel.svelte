@@ -8,7 +8,7 @@
     RouteSummary,
     Slot,
   } from '@accmaps/shared';
-  import { GROUP_RIDE_SLOTS } from '@accmaps/shared';
+  import { GROUP_RIDE_SLOTS, SLOT_LENGTH_LABELS } from '@accmaps/shared';
   import { DISCIPLINE_LABELS } from '@accmaps/shared';
   import { formatKm, formatMeters } from './format.js';
   import { formatLongDate, planningQuery, today } from './planning.js';
@@ -47,17 +47,14 @@
     onclear: (slot: Slot) => void;
   } = $props();
 
-  const LENGTH_LABELS = { short: 'Court', long: 'Long' } as const;
   /** Distance range the club suggests for each slot (same thresholds as the suggested slots on a new route). */
   const SLOT_RANGE_LABELS: Record<Slot, string> = {
     wed_short: 'moins de 50 km',
     wed_long: '50–69 km',
-    sat_short: '70–89 km',
+    sat: '60–79 km',
     sun_short: '70–89 km',
-    sat_long: '90–130 km',
     sun_long: '90–130 km',
   };
-  const slotLength = (slot: Slot) => (slot.endsWith('_short') ? 'short' : 'long');
 
   let dialog = $state<HTMLDialogElement | null>(null);
   let picking = $state<Slot | null>(null);
@@ -148,7 +145,7 @@
         {#each slots as slot (slot)}
           {@const route = byslot.get(slot)}
           <li>
-            <span class="tag slot slot-{slot} outer">{LENGTH_LABELS[slotLength(slot)]}</span>
+            <span class="tag slot slot-{slot} outer">{SLOT_LENGTH_LABELS[slot]}</span>
             {#if route}
               <div class="assigned">
                 <a
@@ -161,7 +158,7 @@
                   </div>
                   <div class="info">
                     <span class="tag slot slot-{slot} m-tag">
-                      {LENGTH_LABELS[slotLength(slot)]}
+                      {SLOT_LENGTH_LABELS[slot]}
                     </span>
                     <strong>{route.name}</strong>
                     <span>
@@ -248,10 +245,12 @@
                 disabled={busy}
                 onclick={() => startPicking(slot)}
               >
-                <span class="tag slot slot-{slot} m-tag">{LENGTH_LABELS[slotLength(slot)]}</span>
+                <span class="tag slot slot-{slot} m-tag">{SLOT_LENGTH_LABELS[slot]}</span>
                 <span class="d-only">+ Ajouter un parcours</span>
                 <span class="m-label">
-                  Choisir un parcours {slotLength(slot) === 'short' ? 'court' : 'long'}
+                  {slot === 'sat'
+                    ? 'Choisir le parcours'
+                    : `Choisir un parcours ${slot.endsWith('_short') ? 'court' : 'long'}`}
                 </span>
                 <svg
                   class="plus"
@@ -291,7 +290,7 @@
           <div>
             <span class="kicker">Choisir un parcours</span>
             <h2 id="group-ride-title">
-              {LENGTH_LABELS[slotLength(picking)]} · {formatLongDate(date)}
+              {SLOT_LENGTH_LABELS[picking]} · {formatLongDate(date)}
             </h2>
           </div>
         </div>

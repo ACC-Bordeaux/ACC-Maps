@@ -67,7 +67,7 @@ paths:
           in: query
           description: Créneaux, séparés par des virgules. Garde les parcours qui conviennent à au moins un d'entre eux (OU).
           schema: { type: string }
-          example: wed_short,sat_short
+          example: wed_short,sat
         - name: distanceMinKm
           in: query
           description: Distance minimale, en km.
@@ -217,7 +217,7 @@ paths:
       summary: Le programme des sorties
       description: |
         Les jours de sortie programmés d'une pratique, du plus proche au plus lointain : au plus un parcours court
-        et un parcours long par jour, avec juste de quoi remplir une ligne (nom, distance, dénivelé). Sans
+        et un parcours long par jour (un seul le samedi), avec juste de quoi remplir une ligne (nom, distance, dénivelé). Sans
         `from` ni `to`, de aujourd'hui (heure de Paris) à la fin de l'horizon de planification. Les jours sans
         parcours n'apparaissent pas. C'est l'écran « Prochaines sorties » ; le détail d'un jour est à
         `/api/public/group-rides/{discipline}/{date}`.
@@ -253,7 +253,7 @@ paths:
       operationId: getGroupRide
       summary: Une sortie du club
       description: |
-        La sortie d'un jour de roulage d'une pratique : au plus un parcours court et un parcours long, avec leur
+        La sortie d'un jour de roulage d'une pratique : au plus un parcours court et un parcours long (un seul parcours le samedi), avec leur
         profil et le lien de leur fichier GPX, et l'annonce Slack (canal et moment). C'est la page du lien
         `/sorties/<pratique>/<date>` posté sur Slack.
       parameters:
@@ -287,7 +287,7 @@ paths:
       summary: Le fichier GPX d'un parcours d'une sortie
       description: |
         Le fichier GPX d'un créneau de la sortie. C'est la cible de `gpxUrl` dans `GroupRide`. Il est servi sous le même
-        nom que le fichier joint à l'annonce Slack, `ACC_<JJMMAAAA>_<court|long>.gpx`, et ce nom est aussi celui écrit
+        nom que le fichier joint à l'annonce Slack, `ACC_<JJMMAAAA>_<court|long>.gpx` (`ACC_<JJMMAAAA>.gpx` le samedi), et ce nom est aussi celui écrit
         dans le fichier (ce que le compteur affiche). Le fichier stocké n'est pas modifié.
       parameters:
         - name: discipline
@@ -308,7 +308,7 @@ paths:
           description: Le fichier GPX.
           headers:
             Content-Disposition:
-              description: Téléchargement (`attachment`) sous le nom `ACC_<JJMMAAAA>_<court|long>.gpx`.
+              description: Téléchargement (`attachment`) sous le nom `ACC_<JJMMAAAA>_<court|long>.gpx` (`ACC_<JJMMAAAA>.gpx` le samedi, sans longueur).
               schema: { type: string }
               example: attachment; filename="ACC_16122026_long.gpx"; filename*=UTF-8''ACC_16122026_long.gpx
           content:
@@ -377,8 +377,9 @@ components:
       type: string
       description: |
         Créneau de sortie auquel le parcours convient : jour (`wed` mercredi, `sat` samedi, `sun` dimanche)
-        et longueur (`short` court, `long` long). Les créneaux suggérés à l'import dépendent de la distance.
-      enum: [wed_short, wed_long, sat_short, sat_long, sun_short, sun_long]
+        et longueur (`short` court, `long` long). Le samedi n'a qu'une seule sortie (`sat`, environ 70 km,
+        de 60 à 79 km), sans longueur. Les créneaux suggérés à l'import dépendent de la distance.
+      enum: [wed_short, wed_long, sat, sun_short, sun_long]
     Relief:
       type: string
       description: |

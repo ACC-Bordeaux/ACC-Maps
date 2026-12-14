@@ -128,8 +128,8 @@ describe('RouteService', () => {
     const { service, rows, files } = setup();
     await service.create({ content: gpx(), fileName: 'a.gpx' }, meta);
     const before = { key: rows[0]!.fileKey, track: rows[0]!.analysis.track };
-    service.update(1, { name: 'Renamed', discipline: 'mtb', slots: ['sat_long'] });
-    expect(rows[0]!.meta).toEqual({ name: 'Renamed', discipline: 'mtb', slots: ['sat_long'] });
+    service.update(1, { name: 'Renamed', discipline: 'mtb', slots: ['sat'] });
+    expect(rows[0]!.meta).toEqual({ name: 'Renamed', discipline: 'mtb', slots: ['sat'] });
     expect(rows[0]!.fileKey).toBe(before.key);
     expect(rows[0]!.analysis.track).toBe(before.track);
     expect(files.size).toBe(1);

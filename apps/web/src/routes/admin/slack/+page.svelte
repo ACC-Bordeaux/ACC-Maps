@@ -5,7 +5,7 @@
     GROUP_RIDE_DAYS,
     GROUP_RIDE_DAY_LABELS,
     SLACK_MAX_SEND_OFFSET_DAYS,
-    SLACK_TEMPLATE_VARIABLES,
+    slackTemplateVariables,
     type Discipline,
     type GroupRideDay,
     type SlackChannel,
@@ -71,9 +71,8 @@
   const draft = $derived(drafts[key(discipline, day)]);
   const saved = $derived(settings.find((s) => s.discipline === discipline && s.day === day));
   const configured = $derived(status?.configured === true);
-  const missing = $derived(
-    draft ? SLACK_TEMPLATE_VARIABLES.filter((v) => !draft.template.includes(v)) : [],
-  );
+  const dayVariables = $derived(slackTemplateVariables(day));
+  const missing = $derived(draft ? dayVariables.filter((v) => !draft.template.includes(v)) : []);
   const showMissing = $derived(tried && missing.length > 0);
   const showNoChannel = $derived(tried && !!draft && !draft.channelId);
   const dayLower = $derived(GROUP_RIDE_DAY_LABELS[day].toLowerCase());
@@ -295,7 +294,9 @@
             tried = false;
           }}
         >
-          <span class="tag slot slot-{g}_long">{GROUP_RIDE_DAY_LABELS[g]}</span>
+          <span class="tag slot slot-{g === 'sat' ? 'sat' : `${g}_long`}">
+            {GROUP_RIDE_DAY_LABELS[g]}
+          </span>
           <span class="chan">{s?.channel ? `#${s.channel.name}` : 'Aucun canal'}</span>
           <span class="when">
             {s?.channel ? whenOf(g, s.sendOffsetDays, s.sendTime) : 'Aucun envoi automatique'}
@@ -372,7 +373,7 @@
               aria-invalid={showMissing}></textarea>
             <div class="chips">
               <span class="hint">Insérer :</span>
-              {#each SLACK_TEMPLATE_VARIABLES as v (v)}
+              {#each dayVariables as v (v)}
                 {@const absent = missing.includes(v)}
                 <button
                   type="button"

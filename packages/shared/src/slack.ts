@@ -8,19 +8,31 @@ import type { GroupRideDay, IsoDate } from './group-ride.js';
 
 /**
  * Placeholders of the message template. They are part of the text the admin edits (French, as on the
- * settings screen), so they stay French; every one of them is mandatory in a saved template.
+ * settings screen), so they stay French; every one of the day's variables is mandatory in a saved
+ * template. Saturday has a single ride (`{parcours}`), Wednesday and Sunday a short and a long one.
  */
 export const SLACK_TEMPLATE_VARIABLES = [
   '{jour}',
   '{date}',
   '{parcours_court}',
   '{parcours_long}',
+  '{parcours}',
   '{lien}',
 ] as const;
 export type SlackTemplateVariable = (typeof SLACK_TEMPLATE_VARIABLES)[number];
 
-export const SLACK_DEFAULT_TEMPLATE =
-  'Sortie du {jour} {date}\nCourte : {parcours_court}\nLongue : {parcours_long}\nDétails et fichiers GPX : {lien}';
+/** The variables a template of this day must contain (and the ones offered by the "Insérer" buttons). */
+export function slackTemplateVariables(day: GroupRideDay): readonly SlackTemplateVariable[] {
+  return SLACK_TEMPLATE_VARIABLES.filter((v) =>
+    day === 'sat' ? v !== '{parcours_court}' && v !== '{parcours_long}' : v !== '{parcours}',
+  );
+}
+
+export function slackDefaultTemplate(day: GroupRideDay): string {
+  return day === 'sat'
+    ? 'Sortie du {jour} {date}\nParcours : {parcours}\nDétails et fichier GPX : {lien}'
+    : 'Sortie du {jour} {date}\nCourte : {parcours_court}\nLongue : {parcours_long}\nDétails et fichiers GPX : {lien}';
+}
 
 /** How many days before the ride the message goes out (0 = the day itself). */
 export const SLACK_MAX_SEND_OFFSET_DAYS = 3;
