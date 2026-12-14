@@ -1,18 +1,27 @@
 import type { FastifyInstance } from 'fastify';
+import rateLimit from '@fastify/rate-limit';
 import { z } from 'zod';
 import {
   DISCIPLINES,
   lastPlannableDate,
+  SLOTS,
   type IsoDate,
   type PublicGroupRide,
   type PublicProgram,
 } from '@accmaps/shared';
 import type { GroupRideService } from '../../group-rides/application/group-ride-service.js';
 import { InvalidGroupRideError } from '../../group-rides/domain/errors.js';
-import { groupRideDayOf, isValidDate } from '../../group-rides/domain/group-ride.js';
+import {
+  groupRideDayOf,
+  isValidDate,
+  rideGpxFileName,
+} from '../../group-rides/domain/group-ride.js';
+import { withFileName } from '../../routes/domain/gpx-name.js';
+import { GpxFileMissingError } from '../../routes/domain/errors.js';
 import { toPublicSummary } from '../../routes/domain/public.js';
 import type { RouteService } from '../../routes/application/route-service.js';
 import type { AccessGuard } from '../../public-routes/http/endpoints.js';
+import { contentDisposition } from '../../routes/http/endpoints.js';
 
 const programQuerySchema = z.object({
   discipline: z.enum(DISCIPLINES).default('road'),
@@ -21,6 +30,7 @@ const programQuerySchema = z.object({
 });
 
 const paramsSchema = z.object({ discipline: z.enum(DISCIPLINES), date: z.string() });
+const gpxParamsSchema = paramsSchema.extend({ slot: z.enum(SLOTS) });
 
 /**
  * Member read-only API of the group rides: the page behind the link posted on Slack
@@ -39,12 +49,24 @@ export async function publicGroupRideEndpoints(
     access: AccessGuard;
     /** Public URL of the app, for absolute GPX links. */
     baseUrl: string;
+    /** Downloads per minute and per IP for the GPX of a ride (same limit as the library download). */
+    gpxRateLimit: number;
     /** Today's date in the club's time zone: the programme starts there by default. */
     today: () => IsoDate;
   },
 ) {
   const baseUrl = opts.baseUrl.replace(/\/+$/, '');
   app.addHook('onRequest', opts.access);
+  // Only the GPX download is limited (`global: false`); the rest follows the library's own limits
+  await app.register(rateLimit, {
+    global: false,
+    errorResponseBuilder: (_req, ctx) => ({
+      statusCode: 429,
+      error: 'Trop de requêtes, réessayez dans quelques instants.',
+      code: 'rate_limited',
+      retryAfterSeconds: Math.ceil(ctx.ttl / 1000),
+    }),
+  });
 
   /**
    * The programme: every scheduled ride day of a discipline, from today to the end of the planning
@@ -106,7 +128,9 @@ export async function publicGroupRideEndpoints(
           slot,
           route: toPublicSummary(route, detail.outboundDirection),
           profile: detail.profile,
-          gpxUrl: detail.gpxMissing ? null : `${baseUrl}/api/public/routes/${route.id}/gpx`,
+          gpxUrl: detail.gpxMissing
+            ? null
+            : `${baseUrl}/api/public/group-rides/${discipline}/${date}/${slot}/gpx`,
         };
       }),
     );
@@ -119,4 +143,41 @@ export async function publicGroupRideEndpoints(
     };
     return body;
   });
+
+  /**
+   * The GPX of one slot of a ride, named like the one attached to the Slack announcement
+   * (`ACC_05122026_long.gpx`, also inside the file): 404 `group_ride_not_found` when the slot is
+   * empty, 404 `gpx_missing` when the file is gone from the disk.
+   */
+  app.get(
+    '/api/public/group-rides/:discipline/:date/:slot/gpx',
+    { config: { rateLimit: { max: opts.gpxRateLimit, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const p = gpxParamsSchema.safeParse(req.params);
+      const ride =
+        p.success && isValidDate(p.data.date)
+          ? opts.groupRides.list(p.data.discipline, p.data.date, p.data.date)[0]
+          : undefined;
+      const entry = ride?.routes.find((r) => r.slot === p.data?.slot);
+      if (!p.success || !entry) {
+        return reply.code(404).send({ error: 'Sortie introuvable.', code: 'group_ride_not_found' });
+      }
+      let content: Buffer;
+      try {
+        content = (await opts.routes.getGpx(entry.route.id)).content;
+      } catch (e) {
+        if (e instanceof GpxFileMissingError) {
+          return reply.code(404).send({ error: e.message, code: 'gpx_missing' });
+        }
+        throw e;
+      }
+      const fileName = rideGpxFileName(p.data.date, p.data.slot);
+      return reply
+        .header('content-type', 'application/gpx+xml')
+        .header('content-disposition', contentDisposition(fileName))
+        .header('cache-control', 'private, no-store')
+        .header('x-content-type-options', 'nosniff')
+        .send(withFileName(content, fileName));
+    },
+  );
 }

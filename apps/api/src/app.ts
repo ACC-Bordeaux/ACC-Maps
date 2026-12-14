@@ -162,6 +162,7 @@ export async function buildApp(
     }),
     access: memberGuard,
     baseUrl: config.BETTER_AUTH_URL,
+    gpxRateLimit: config.PUBLIC_API_GPX_RATE_LIMIT,
     today: opts.today ?? clubToday,
   });
 
