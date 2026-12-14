@@ -58,3 +58,15 @@ export function renameGpx(content: Buffer | string, name: string): Buffer {
   if (!hasMetadata) root.unshift({ metadata: [nameNode(name)] });
   return Buffer.from(builder.build(doc) as string, 'utf8');
 }
+
+/**
+ * The GPX named like its file name (`ACC_05122026_long.gpx` -> `ACC_05122026_long`), what Garmin shows;
+ * the original bytes when it cannot be rewritten.
+ */
+export function withFileName(content: Buffer, fileName: string): Buffer {
+  try {
+    return renameGpx(content, fileName.replace(/\.gpx$/i, ''));
+  } catch {
+    return content;
+  }
+}

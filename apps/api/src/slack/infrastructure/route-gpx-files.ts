@@ -1,4 +1,4 @@
-import { renameGpx } from '../../routes/domain/gpx-name.js';
+import { withFileName } from '../../routes/domain/gpx-name.js';
 import type { Db } from '../../db.js';
 import type { FsGpxStorage } from '../../routes/infrastructure/fs-gpx-storage.js';
 import type { AttachmentRequest, RouteGpxFiles, SlackAttachment } from '../application/ports.js';
@@ -29,20 +29,11 @@ export class SqliteRouteGpxFiles implements RouteGpxFiles {
         const key = keys.get(routeId);
         if (!key) throw new Error('unknown route');
         const content = await this.storage.read(key);
-        attachments.push({ filename, content: withInternalName(content, filename) });
+        attachments.push({ filename, content: withFileName(content, filename) });
       } catch {
         missing.push(routeId); // gone from the disk (see the GPX files check): announce without it
       }
     }
     return { attachments, missing };
-  }
-}
-
-/** The GPX named like its file (what Garmin shows); the original bytes when it cannot be rewritten. */
-function withInternalName(content: Buffer, filename: string): Buffer {
-  try {
-    return renameGpx(content, filename.replace(/\.gpx$/i, ''));
-  } catch {
-    return content;
   }
 }

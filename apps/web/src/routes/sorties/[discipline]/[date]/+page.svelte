@@ -18,7 +18,7 @@
     formatLongDate,
     formatPublishedAt,
   } from '../../../../lib/format.js';
-  import { getPublicGroupRide, publicGpxUrl } from '../../../../lib/member-api.js';
+  import { getPublicGroupRide, publicRideGpxUrl } from '../../../../lib/member-api.js';
   import MemberHeader from '../../../../lib/MemberHeader.svelte';
   import SlotTag from '../../../../lib/SlotTag.svelte';
   import TrackPreview from '../../../../lib/TrackPreview.svelte';
@@ -146,8 +146,9 @@
             </div>
           {/if}
           {#if gpxUrl}
+            {@const download = publicRideGpxUrl(ride.discipline, ride.date, slot)}
             <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- file download, not a page -->
-            <a class="btn primary" href={publicGpxUrl(route.id)} download>
+            <a class="btn primary" href={download} download>
               <svg
                 viewBox="0 0 24 24"
                 width="22"

@@ -59,9 +59,38 @@ describe('member API: group ride page, filters, terrain', () => {
     expect(ride).toMatchObject({ discipline: 'road', date: '2025-01-08', day: 'wed' });
     expect(ride.routes.map((r: { slot: string }) => r.slot)).toEqual(['wed_short', 'wed_long']);
     expect(ride.routes[0].profile.length).toBeGreaterThan(10);
-    expect(ride.routes[0].gpxUrl).toBe(`http://localhost:3000/api/public/routes/${short}/gpx`);
+    expect(ride.routes[0].gpxUrl).toBe(
+      'http://localhost:3000/api/public/group-rides/road/2025-01-08/wed_short/gpx',
+    );
     expect(ride.routes[0].route).not.toHaveProperty('fileName');
     expect(ride.announcement).toBeNull(); // nothing configured for Wednesday
+  });
+
+  it('downloads the GPX of a slot under the Slack attachment name, also inside the file', async () => {
+    const { admin, short, long, put } = await setup();
+    await put('2025-01-08', 'wed_short', short);
+    await put('2025-01-08', 'wed_long', long);
+    const res = await admin('/api/public/group-rides/road/2025-01-08/wed_long/gpx');
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('application/gpx+xml');
+    expect(res.headers['content-disposition']).toContain('ACC_08012025_long.gpx');
+    expect(res.body).toContain('<name>ACC_08012025_long</name>');
+    const shortRes = await admin('/api/public/group-rides/road/2025-01-08/wed_short/gpx');
+    expect(shortRes.headers['content-disposition']).toContain('ACC_08012025_court.gpx');
+  });
+
+  it('404 group_ride_not_found for the GPX of an empty slot, a bad slot or a bad date', async () => {
+    const { admin, short, put } = await setup();
+    await put('2025-01-08', 'wed_short', short);
+    for (const url of [
+      '/api/public/group-rides/road/2025-01-08/wed_long/gpx',
+      '/api/public/group-rides/road/2025-01-08/nope/gpx',
+      '/api/public/group-rides/road/2025-13-45/wed_short/gpx',
+    ]) {
+      const res = await admin(url);
+      expect(res.statusCode, url).toBe(404);
+      expect(res.json().code).toBe('group_ride_not_found');
+    }
   });
 
   it('lists the programme: only days with a route, earliest first, light rows', async () => {

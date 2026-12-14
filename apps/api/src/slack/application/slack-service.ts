@@ -23,6 +23,7 @@ import {
   SlackPublicChannelForbiddenError,
   SlackNotConfiguredError,
 } from '../domain/errors.js';
+import { rideGpxFileName } from '../../group-rides/domain/group-ride.js';
 import { missingVariables, renderMessage, type MessageContext } from '../domain/message.js';
 import { addDays, clubMoment, dateOf, sendMoment } from '../domain/schedule.js';
 import type {
@@ -65,10 +66,9 @@ export function messageContextFor(ride: GroupRide, link: string): MessageContext
  * `ACC_05122026_long.gpx` (date as DDMMYYYY, then the length): short and easy to read on a bike computer.
  */
 export function attachmentsOf(ride: GroupRide): AttachmentRequest[] {
-  const [year = '', month = '', day = ''] = ride.date.split('-');
   return ride.routes.map(({ slot, route }) => ({
     routeId: route.id,
-    filename: `ACC_${day}${month}${year}_${slot.endsWith('_short') ? 'court' : 'long'}.gpx`,
+    filename: rideGpxFileName(ride.date, slot),
   }));
 }
 

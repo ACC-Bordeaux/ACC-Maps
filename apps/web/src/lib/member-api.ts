@@ -8,6 +8,7 @@ import type {
   PublicRouteDetail,
   PublicRoutePage,
   PublicRouteSummary,
+  Slot,
 } from '@accmaps/shared';
 import { request } from './api.js';
 
@@ -41,6 +42,10 @@ export const getPublicRoute = (id: number) => get<PublicRouteDetail>(`/api/publi
 
 /** Same-origin download of the GPX (the session cookie authenticates it). */
 export const publicGpxUrl = (id: number) => `/api/public/routes/${id}/gpx`;
+
+/** Same-origin download of the GPX of a ride slot, named like the file attached on Slack. */
+export const publicRideGpxUrl = (discipline: Discipline, date: string, slot: Slot) =>
+  `/api/public/group-rides/${discipline}/${date}/${slot}/gpx`;
 
 export const getPublicGroupRide = (discipline: Discipline, date: string) =>
   get<PublicGroupRide>(`/api/public/group-rides/${discipline}/${date}`);

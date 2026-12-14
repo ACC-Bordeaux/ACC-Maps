@@ -50,6 +50,15 @@ export function groupRideDayFor(date: IsoDate, slot: Slot): GroupRideDay {
   return day;
 }
 
+/**
+ * File name of the GPX of a group ride slot, `ACC_05122026_long.gpx` (date as DDMMYYYY, then the length):
+ * short and easy to read on a bike computer. Used by the Slack announcement and the member download.
+ */
+export function rideGpxFileName(date: IsoDate, slot: Slot): string {
+  const [year = '', month = '', day = ''] = date.split('-');
+  return `ACC_${day}${month}${year}_${slot.endsWith('_short') ? 'court' : 'long'}.gpx`;
+}
+
 /** Group ride day held on `date`, undefined when it is not a Wednesday, Saturday or Sunday. */
 export function groupRideDayOf(date: IsoDate): GroupRideDay | undefined {
   const weekday = new Date(mustParse(date)).getUTCDay();

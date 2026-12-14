@@ -280,6 +280,47 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: 'Sortie introuvable.', code: group_ride_not_found }
+  /api/public/group-rides/{discipline}/{date}/{slot}/gpx:
+    get:
+      tags: [Sorties]
+      operationId: getGroupRideGpx
+      summary: Le fichier GPX d'un parcours d'une sortie
+      description: |
+        Le fichier GPX d'un créneau de la sortie. C'est la cible de `gpxUrl` dans `GroupRide`. Il est servi sous le même
+        nom que le fichier joint à l'annonce Slack, `ACC_<JJMMAAAA>_<court|long>.gpx`, et ce nom est aussi celui écrit
+        dans le fichier (ce que le compteur affiche). Le fichier stocké n'est pas modifié.
+      parameters:
+        - name: discipline
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/Discipline' }
+        - name: date
+          in: path
+          required: true
+          schema: { type: string, format: date }
+          example: '2026-12-16'
+        - name: slot
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/Slot' }
+      responses:
+        '200':
+          description: Le fichier GPX.
+          headers:
+            Content-Disposition:
+              description: Téléchargement (`attachment`) sous le nom `ACC_<JJMMAAAA>_<court|long>.gpx`.
+              schema: { type: string }
+              example: attachment; filename="ACC_16122026_long.gpx"; filename*=UTF-8''ACC_16122026_long.gpx
+          content:
+            application/gpx+xml:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404':
+          description: Aucun parcours sur ce créneau (`code` = `group_ride_not_found`), ou son fichier a disparu du disque (`code` = `gpx_missing`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'Sortie introuvable.', code: group_ride_not_found }
 components:
   securitySchemes:
     cookieAuth:
@@ -600,7 +641,7 @@ components:
               gpxUrl:
                 type: [string, 'null']
                 format: uri
-                description: URL absolue du fichier GPX. `null` si le fichier a disparu du disque.
+                description: URL absolue du fichier GPX de ce créneau (`/api/public/group-rides/{discipline}/{date}/{slot}/gpx`), servi sous le nom de la pièce jointe Slack. `null` si le fichier a disparu du disque.
         announcement:
           type: [object, 'null']
           description: Annonce Slack de la sortie. `null` si aucun canal n'est paramétré pour cette pratique et ce jour.
