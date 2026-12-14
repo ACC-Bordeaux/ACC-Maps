@@ -9,6 +9,8 @@ import { createRouteService } from './routes/application/route-service.js';
 import { FsGpxStorage } from './routes/infrastructure/fs-gpx-storage.js';
 import { SqliteRouteRepository } from './routes/infrastructure/sqlite-route-repository.js';
 import { createAuth } from './auth/auth.js';
+import type { MapperDirectory } from './auth/mappers.js';
+import { SlackMappersDirectory } from './slack/infrastructure/slack-mappers-directory.js';
 import { authRoutes, createSessionGuard } from './auth/http.js';
 import { publicGroupRideEndpoints } from './public-group-rides/http/endpoints.js';
 import { createAnnouncementInfo } from './slack/application/announcement-info.js';
@@ -88,7 +90,12 @@ export async function buildApp(
   config: Config,
   db: Db,
   authDb: Db,
-  opts: { today?: () => IsoDate; now?: () => Date; slack?: SlackGateway } = {},
+  opts: {
+    today?: () => IsoDate;
+    now?: () => Date;
+    slack?: SlackGateway;
+    mappers?: MapperDirectory;
+  } = {},
 ): Promise<FastifyInstance> {
   const app = Fastify({
     logger: config.NODE_ENV === 'test' ? false : { level: config.LOG_LEVEL },
@@ -122,7 +129,13 @@ export async function buildApp(
 
   // Composition root: the only place that knows the concrete implementations
   const routes = buildRouteService(config, db);
-  const auth = createAuth(config, authDb);
+  // Members of the mappers' private Slack channel get admin access when they sign in with Slack
+  const mappers =
+    opts.mappers ??
+    (config.SLACK_BOT_TOKEN && config.SLACK_CLIENT_ID && config.SLACK_MAPPERS_CHANNEL !== 'off'
+      ? new SlackMappersDirectory(config.SLACK_BOT_TOKEN, config.SLACK_MAPPERS_CHANNEL)
+      : undefined);
+  const auth = createAuth(config, authDb, { mappers, log: app.log });
   await app.register(authRoutes, { auth });
   // Admin endpoints: admin team only. Member endpoints: any signed-in member (Slack) or admin.
   const guard = createSessionGuard(auth, config, { staffOnly: true });
