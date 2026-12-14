@@ -59,6 +59,7 @@ describe('member API: group ride page, filters, terrain', () => {
     expect(ride).toMatchObject({ discipline: 'road', date: '2025-01-08', day: 'wed' });
     expect(ride.routes.map((r: { slot: string }) => r.slot)).toEqual(['wed_short', 'wed_long']);
     expect(ride.routes[0].profile.length).toBeGreaterThan(10);
+    expect(ride.routes[0].track.length).toBeGreaterThan(10);
     expect(ride.routes[0].gpxUrl).toBe(
       'http://localhost:3000/api/public/group-rides/road/2025-01-08/wed_short/gpx',
     );

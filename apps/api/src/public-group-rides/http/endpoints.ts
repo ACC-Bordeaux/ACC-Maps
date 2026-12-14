@@ -127,6 +127,7 @@ export async function publicGroupRideEndpoints(
         return {
           slot,
           route: toPublicSummary(route, detail.outboundDirection),
+          track: detail.track,
           profile: detail.profile,
           gpxUrl: detail.gpxMissing
             ? null

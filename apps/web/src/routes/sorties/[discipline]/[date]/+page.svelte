@@ -21,7 +21,7 @@
   import { getPublicGroupRide, publicRideGpxUrl } from '../../../../lib/member-api.js';
   import MemberHeader from '../../../../lib/MemberHeader.svelte';
   import SlotTag from '../../../../lib/SlotTag.svelte';
-  import TrackPreview from '../../../../lib/TrackPreview.svelte';
+  import TrackMap from '../../../../lib/TrackMap.svelte';
   let { data } = $props();
 
   let ride = $state<PublicGroupRide | null>(null);
@@ -99,19 +99,13 @@
         charge-le sur ton compteur.{/if}
     </p>
 
-    {#each ride.routes as { slot, route, profile, gpxUrl } (slot)}
+    {#each ride.routes as { slot, route, track, profile, gpxUrl } (slot)}
       <article
         class="ride-card"
         aria-label="{route.name}, {slot.endsWith('_short') ? 'courte' : 'longue'}"
       >
         <div class="mini-map">
-          <TrackPreview
-            track={route.thumb}
-            label="Tracé du {route.name}"
-            width={320}
-            height={170}
-            stroke={3.5}
-          />
+          <TrackMap {track} label="Carte du {route.name}" draggable={false} />
           <span class="slot-wrap">
             <SlotTag {slot} label={slot.endsWith('_short') ? 'Courte' : 'Longue'} />
           </span>
@@ -251,13 +245,13 @@
     position: relative;
     height: 170px;
     background: var(--bleu-clair);
-    padding: 12px;
-    box-sizing: border-box;
   }
   .slot-wrap {
     position: absolute;
     top: 12px;
     left: 12px;
+    /* Above the map panes of Leaflet */
+    z-index: 1000;
   }
   .slot-wrap :global(.tag) {
     font-size: 14px;
