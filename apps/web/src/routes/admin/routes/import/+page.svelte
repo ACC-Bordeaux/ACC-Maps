@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
   import type { Discipline, GpxAnalysis, Slot } from '@accmaps/shared';
   import { DISCIPLINE_LABELS, SLOTS, SLOT_LABELS } from '@accmaps/shared';
   import { ENABLED_DISCIPLINES } from '../../../../lib/disciplines.js';
@@ -7,6 +9,7 @@
   import ImportItemPreview from '../../../../lib/ImportItemPreview.svelte';
   import SlotTag from '../../../../lib/SlotTag.svelte';
   import { formatKm } from '../../../../lib/format.js';
+  import { formatLongDate, parsePlanningContext, planningQuery } from '../../../../lib/planning.js';
 
   const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -36,6 +39,10 @@
   let submitted = $state(false);
   // Mobile: one parcours is unfolded at a time (the others show a summary)
   let expandedKey = $state<number | null>(null);
+
+  // Coming from the planning panel: the calendar's discipline is imposed, the slot being filled is
+  // ticked, and the first route saved goes back to that slot
+  const planning = parsePlanningContext(page.url.searchParams);
 
   const isGpx = (f: File) => f.name.toLowerCase().endsWith('.gpx');
   const busy = $derived(saving || items.some((i) => i.status === 'analysing'));
@@ -100,9 +107,11 @@
         const a = await analyseGpx(item.file);
         item.analysis = a;
         item.name = uniqueSuggestedName(a.suggestions.name);
-        item.discipline = a.suggestions.discipline ?? 'road';
-        item.slots = [...a.suggestions.slots];
+        item.discipline = planning?.discipline ?? a.suggestions.discipline ?? 'road';
+        item.slots = [...new Set([...a.suggestions.slots, ...(planning ? [planning.slot] : [])])];
         item.status = 'ready';
+        // A lone file: show its preview straight away, there is nothing else to look at
+        if (items.length === 1) item.open = true;
       } catch (e) {
         item.status = 'error';
         item.error = e instanceof Error ? e.message : String(e);
@@ -155,18 +164,20 @@
     submitted = true;
     if (items.some((i) => i.status === 'ready' && i.name.trim() === '')) return;
     saving = true;
+    let firstCreated: number | null = null;
     for (const item of toSave) {
       if (item.name.trim() === '') continue;
       item.status = 'saving';
       item.error = null;
       item.duplicate = false;
       try {
-        await createRoute(item.file, {
+        const created = await createRoute(item.file, {
           name: item.name.trim(),
           discipline: item.discipline,
           slots: item.slots,
         });
         item.status = 'saved';
+        firstCreated ??= created.id;
       } catch (err) {
         item.status = 'error';
         if (err instanceof ApiRequestError && err.body?.code === 'duplicate') {
@@ -178,6 +189,11 @@
       }
     }
     saving = false;
+    // Everything went through: back to the planning, with the new route chosen for the slot
+    if (planning && firstCreated !== null && !items.some((i) => i.status === 'error')) {
+      // eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() + query string
+      await goto(`${resolve('/admin/planification')}${planningQuery(planning, firstCreated)}`);
+    }
   }
 
   /** "file.gpx · 39,3 km · 270 m D+ · Lecture…" under the name of a collapsed parcours (mobile) */
@@ -207,9 +223,13 @@
           : null;
 </script>
 
-<svelte:head><title>Importer des parcours · Espace admin ACC</title></svelte:head>
+<svelte:head><title>Importer des parcours · ACC Maps admin</title></svelte:head>
 
-<a class="back" href={resolve('/admin/routes')}>← Bibliothèque des parcours</a>
+{#if planning}
+  <a class="back" href={resolve('/admin/planification')}>← Planification</a>
+{:else}
+  <a class="back" href={resolve('/admin/routes')}>← Bibliothèque des parcours</a>
+{/if}
 <h1 class="page-title">
   <span class="d-only">Importer un dossier de parcours</span>
   <span class="m-only">Importer des parcours</span>
@@ -217,6 +237,12 @@
 
 <section class="card">
   <h2>1 · Fichiers GPX</h2>
+  {#if planning}
+    <p class="info">
+      Pour la sortie du {formatLongDate(planning.date)} ({SLOT_LABELS[planning.slot]}) : le premier
+      parcours enregistré y sera affecté.
+    </p>
+  {/if}
   <div
     class="drop"
     class:dragging
@@ -401,7 +427,7 @@
               />
               <select
                 bind:value={item.discipline}
-                disabled={!editable}
+                disabled={!editable || !!planning}
                 aria-label="Pratique de {item.file.name}"
               >
                 {#each ENABLED_DISCIPLINES as d (d)}
@@ -470,6 +496,14 @@
 <style>
   .card {
     margin-bottom: 16px;
+  }
+  .info {
+    margin: 0 0 12px;
+    padding: 10px 14px;
+    border-radius: 16px;
+    background: var(--voile);
+    border: 1px solid var(--bleu-clair);
+    font-size: 14px;
   }
   .m-only,
   .m-actions,

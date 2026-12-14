@@ -3,8 +3,8 @@ import { ENABLED_DISCIPLINES } from './disciplines.js';
 import type { Discipline, IsoDate, Slot } from '@accmaps/shared';
 
 /**
- * Where the planning panel was when the mapper left it to create a route: the calendar, the day and
- * the slot being filled. It travels in the query string of the route form and back.
+ * Where the planning panel was when the mapper left it to import a route: the calendar, the day and
+ * the slot being filled. It travels in the query string of the import page and back.
  */
 export interface PlanningContext {
   discipline: Discipline;

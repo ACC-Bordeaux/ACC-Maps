@@ -66,7 +66,7 @@
   }
 </script>
 
-<svelte:head><title>Prochaines sorties · ACC Bordeaux</title></svelte:head>
+<svelte:head><title>Prochaines sorties · ACC Maps</title></svelte:head>
 
 <div class="top">
   <MemberHeader user={data.user} />

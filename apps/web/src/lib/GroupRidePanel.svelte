@@ -97,9 +97,9 @@
     else picking = null;
   }
 
-  // The new route comes back to this slot: the form returns here with the new route's id
+  // The imported route comes back to this slot: the import returns here with the new route's id
   const newRouteHref = (slot: Slot) =>
-    `${resolve('/admin/routes/new')}${planningQuery({ discipline, date, slot })}`;
+    `${resolve('/admin/routes/import')}${planningQuery({ discipline, date, slot })}`;
 
   function startPicking(slot: Slot) {
     picking = slot;

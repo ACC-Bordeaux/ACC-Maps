@@ -53,7 +53,7 @@
 </script>
 
 <svelte:head>
-  <title>{ride ? `Sortie du ${formatLongDate(ride.date)}` : 'Sortie du club'} · ACC Bordeaux</title>
+  <title>{ride ? `Sortie du ${formatLongDate(ride.date)}` : 'Sortie du club'} · ACC Maps</title>
 </svelte:head>
 
 {#if notFound}

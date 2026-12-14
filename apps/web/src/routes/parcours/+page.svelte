@@ -100,7 +100,7 @@
   };
 </script>
 
-<svelte:head><title>Les parcours du club · ACC Bordeaux</title></svelte:head>
+<svelte:head><title>Les parcours du club · ACC Maps</title></svelte:head>
 
 <div class="top">
   <MemberHeader user={data.user} />
