@@ -147,6 +147,7 @@ http/             routes Fastify : lecture de la requête, validation Zod, tradu
 - Pages admin : `/admin/routes` (liste) et `/admin/routes/new` (ajout), protégées par la session (voir « Authentification »).
 - Carte : Leaflet avec les tuiles OpenStreetMap (attribution affichée, conforme à la politique d'usage pour un faible volume). Prévoir un fournisseur de tuiles dédié si l'usage grossit.
 - Survol du profil altimétrique : le point sur la carte est placé par proportion de la distance sur le tracé simplifié, sans coordonnées dans le profil.
+- **PWA installable** : `static/manifest.webmanifest` (démarre sur `/parcours`, mode `standalone`, icônes `icon-192/512.png` et `icon-maskable-512.png` tirées de `favicon.svg`), lié dans `app.html`. Pas de service worker : l'appli exige la connexion et le réseau, on ne met rien en cache hors ligne. Le lien « Installer l'application » du menu de l'utilisateur (`MemberHeader.svelte`) s'appuie sur `lib/pwa-install.svelte.ts` (événement `beforeinstallprompt` capté dans le layout racine) ; il disparaît une fois l'appli installée, et sur iOS il affiche les étapes « Partager → Sur l'écran d'accueil ». Il n'apparaît pas si le navigateur ne propose pas l'installation.
 - Accessibilité : vrais `<button>`, `<a>`, `<label>`, `aria-label` sur les graphiques, focus visible, cibles ≥ 44 px.
 
 ## Design

@@ -4,6 +4,7 @@
   import { isStaffRole } from '@accmaps/shared';
   import logo from './assets/logo-acc.png';
   import { authClient, initialsOf } from './auth-client.js';
+  import { pwaInstall } from './pwa-install.svelte.js';
 
   let {
     user,
@@ -22,6 +23,18 @@
   function goBack() {
     if (history.length > 1) history.back();
     else void goto(resolve(back ?? '/parcours'));
+  }
+
+  /** iOS: explains the Share sheet, since Safari offers no install dialog */
+  let iosHelp = $state(false);
+
+  async function install() {
+    if (pwaInstall.canPrompt) {
+      menuOpen = false;
+      await pwaInstall.install();
+    } else {
+      iosHelp = !iosHelp;
+    }
   }
 
   async function logout() {
@@ -81,6 +94,20 @@
       {#if menuOpen}
         <div class="menu" id="member-menu">
           <span class="who">{user.name}</span>
+          {#if pwaInstall.available}
+            <button
+              type="button"
+              onclick={install}
+              aria-expanded={pwaInstall.canPrompt ? undefined : iosHelp}
+            >
+              Installer l'application
+            </button>
+            {#if iosHelp && !pwaInstall.canPrompt}
+              <p class="hint">
+                Touchez le bouton Partager de Safari, puis « Sur l'écran d'accueil ».
+              </p>
+            {/if}
+          {/if}
           <button type="button" onclick={logout}>Se déconnecter</button>
         </div>
       {/if}
@@ -205,6 +232,12 @@
     padding: 8px 12px;
     font-weight: 700;
     font-size: 14px;
+  }
+  .hint {
+    margin: 0;
+    padding: 4px 12px 8px;
+    font-size: 13px;
+    line-height: 1.4;
   }
   .menu button {
     min-height: 44px;
