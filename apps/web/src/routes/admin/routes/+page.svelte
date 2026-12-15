@@ -19,8 +19,10 @@
 
   // Slots scheduled today or later, per route (absent = never scheduled = 0)
   let upcoming = $state(new Map<number, number>());
-  // Sort on the "À venir" column: ascending, then descending, then the catalogue order again
-  let sort = $state<'asc' | 'desc' | null>(null);
+  type SortKey = 'name' | 'discipline' | 'distance' | 'gain' | 'upcoming' | 'slots' | 'createdAt';
+  // One column at a time: ascending, then descending, then the catalogue order again
+  let sortKey = $state<SortKey | null>(null);
+  let sortDir = $state<'asc' | 'desc'>('asc');
 
   $effect(() => {
     Promise.all([listRoutes(), getRouteUsage()]).then(
@@ -33,7 +35,41 @@
   });
 
   const upcomingOf = (id: number) => upcoming.get(id) ?? 0;
-  const cycleSort = () => (sort = sort === null ? 'asc' : sort === 'asc' ? 'desc' : null);
+  function cycleSort(key: SortKey) {
+    if (sortKey !== key) {
+      sortKey = key;
+      sortDir = 'asc';
+    } else if (sortDir === 'asc') {
+      sortDir = 'desc';
+    } else {
+      sortKey = null;
+    }
+  }
+  const sortArrow = (key: SortKey) => (sortKey !== key ? '↕' : sortDir === 'asc' ? '↑' : '↓');
+  const ariaSort = (key: SortKey) =>
+    sortKey !== key ? 'none' : sortDir === 'asc' ? 'ascending' : 'descending';
+
+  // null = no value: such routes always go last, whatever the direction
+  const sortValue: Record<SortKey, (p: RouteSummary) => string | number | null> = {
+    name: (p) => p.name,
+    // Practice first, then relief (flat → mountainous)
+    discipline: (p) =>
+      DISCIPLINE_LABELS[p.discipline] + (p.relief === null ? 9 : RELIEFS.indexOf(p.relief)),
+    distance: (p) => p.distanceM,
+    gain: (p) => p.elevationGainM,
+    upcoming: (p) => upcomingOf(p.id),
+    // Earliest suitable slot of the week; "Hors catégorie" last
+    slots: (p) => (p.slots.length === 0 ? null : Math.min(...p.slots.map((s) => SLOTS.indexOf(s)))),
+    createdAt: (p) => p.createdAt,
+  };
+
+  function compare(a: string | number | null, b: string | number | null, dir: number): number {
+    if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
+    if (typeof a === 'string' && typeof b === 'string') {
+      return dir * a.localeCompare(b, 'fr', { numeric: true, sensitivity: 'base' });
+    }
+    return dir * (Number(a) - Number(b));
+  }
 
   const shown = $derived.by(() => {
     const needle = q.trim().toLowerCase();
@@ -44,10 +80,11 @@
         (reliefs.length === 0 || (p.relief !== null && reliefs.includes(p.relief))) &&
         (slots.length === 0 || p.slots.some((s) => slots.includes(s))),
     );
-    if (sort === null) return list;
-    // Array.sort is stable: routes with the same count keep the catalogue order
-    const dir = sort === 'asc' ? 1 : -1;
-    return list.toSorted((a, b) => dir * (upcomingOf(a.id) - upcomingOf(b.id)));
+    if (sortKey === null) return list;
+    // Array.sort is stable: routes with the same value keep the catalogue order
+    const value = sortValue[sortKey];
+    const dir = sortDir === 'asc' ? 1 : -1;
+    return list.toSorted((a, b) => compare(value(a), value(b), dir));
   });
 
   const filtered = $derived(
@@ -131,10 +168,14 @@
       {#if filtered}<button type="button" class="reset" onclick={reset}>
           Réinitialiser les filtres
         </button>{/if}
-      <button type="button" class="sort-mobile" onclick={cycleSort}>
-        À venir <span aria-hidden="true">{sort === 'asc' ? '↑' : sort === 'desc' ? '↓' : '↕'}</span>
+      <button type="button" class="sort-mobile" onclick={() => cycleSort('upcoming')}>
+        À venir <span aria-hidden="true">{sortArrow('upcoming')}</span>
         <span class="sr-only">
-          {sort === 'asc' ? ', tri croissant' : sort === 'desc' ? ', tri décroissant' : ''}
+          {sortKey !== 'upcoming'
+            ? ''
+            : sortDir === 'asc'
+              ? ', tri croissant'
+              : ', tri décroissant'}
         </span>
       </button>
     </div>
@@ -215,27 +256,76 @@
       </colgroup>
       <thead>
         <tr>
-          <th>Parcours</th>
-          <th>Pratique</th>
-          <th class="num">Distance</th>
-          <th class="num">D+</th>
-          <th
-            class="num"
-            aria-sort={sort === 'asc' ? 'ascending' : sort === 'desc' ? 'descending' : 'none'}
-          >
+          <th aria-sort={ariaSort('name')}>
             <button
               type="button"
               class="sort"
-              onclick={cycleSort}
-              title="Trier par nombre de planifications à venir"
+              onclick={() => cycleSort('name')}
+              title="Trier par nom"
             >
-              À venir <span aria-hidden="true">
-                {sort === 'asc' ? '↑' : sort === 'desc' ? '↓' : '↕'}
-              </span>
+              Parcours <span aria-hidden="true">{sortArrow('name')}</span>
             </button>
           </th>
-          <th>Convient pour</th>
-          <th>Ajouté le</th>
+          <th aria-sort={ariaSort('discipline')}>
+            <button
+              type="button"
+              class="sort"
+              onclick={() => cycleSort('discipline')}
+              title="Trier par pratique, puis relief"
+            >
+              Pratique <span aria-hidden="true">{sortArrow('discipline')}</span>
+            </button>
+          </th>
+          <th class="num" aria-sort={ariaSort('distance')}>
+            <button
+              type="button"
+              class="sort"
+              onclick={() => cycleSort('distance')}
+              title="Trier par distance"
+            >
+              Distance <span aria-hidden="true">{sortArrow('distance')}</span>
+            </button>
+          </th>
+          <th class="num" aria-sort={ariaSort('gain')}>
+            <button
+              type="button"
+              class="sort"
+              onclick={() => cycleSort('gain')}
+              title="Trier par dénivelé positif"
+            >
+              D+ <span aria-hidden="true">{sortArrow('gain')}</span>
+            </button>
+          </th>
+          <th class="num" aria-sort={ariaSort('upcoming')}>
+            <button
+              type="button"
+              class="sort"
+              onclick={() => cycleSort('upcoming')}
+              title="Trier par nombre de planifications à venir"
+            >
+              À venir <span aria-hidden="true">{sortArrow('upcoming')}</span>
+            </button>
+          </th>
+          <th aria-sort={ariaSort('slots')}>
+            <button
+              type="button"
+              class="sort"
+              onclick={() => cycleSort('slots')}
+              title="Trier par créneau"
+            >
+              Convient pour <span aria-hidden="true">{sortArrow('slots')}</span>
+            </button>
+          </th>
+          <th aria-sort={ariaSort('createdAt')}>
+            <button
+              type="button"
+              class="sort"
+              onclick={() => cycleSort('createdAt')}
+              title="Trier par date d'ajout"
+            >
+              Ajouté le <span aria-hidden="true">{sortArrow('createdAt')}</span>
+            </button>
+          </th>
           <th><span class="sr-only">Actions</span></th>
         </tr>
       </thead>
