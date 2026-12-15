@@ -116,7 +116,7 @@ describe('Slack sign-in: club workspace only', () => {
         method: 'POST',
         url: '/api/auth/sign-in/social',
         headers: { origin: 'http://localhost:3000', 'content-type': 'application/json' },
-        payload: { provider: 'slack', callbackURL: '/parcours', errorCallbackURL: '/connexion' },
+        payload: { provider: 'slack', callbackURL: '/sorties', errorCallbackURL: '/connexion' },
       });
       expect(res.statusCode).toBe(200);
       const url = new URL(res.json().url);

@@ -63,7 +63,7 @@
       <img class="logo" src={logo} alt="ACC Bordeaux" width="800" height="428" />
       <span class="space">ESPACE ADMIN</span>
     </div>
-    <a class="member-pill" href={resolve('/parcours')}>Espace adhérents</a>
+    <a class="member-pill" href={resolve('/sorties')}>Espace adhérents</a>
     <button
       type="button"
       class="avatar"
@@ -116,7 +116,7 @@
           <span class="mail">{data.user.email}</span>
         </div>
       </div>
-      <a class="member-link" href={resolve('/parcours')}>Espace adhérents</a>
+      <a class="member-link" href={resolve('/sorties')}>Espace adhérents</a>
       {#if pwaInstall.available}
         <button
           type="button"

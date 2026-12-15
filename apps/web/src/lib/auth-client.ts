@@ -10,12 +10,12 @@ export function safeRedirect(target: string | null): string {
 
 /**
  * Return path after a member sign-in: the member area only (library, rides), query string included, so
- * that the link of a ride posted on Slack brings the member back to it. Anything else falls back to the library.
+ * that the link of a ride posted on Slack brings the member back to it. Anything else falls back to the programme.
  */
 export function safeMemberNext(target: string | null): string {
   return target && /^\/(parcours|sorties)(\/[\w./-]*)?(\?[\w=&%,.-]*)?$/.test(target)
     ? target
-    : '/parcours';
+    : '/sorties';
 }
 
 /** Initials for the avatar: first letters of the first two words of the name. */

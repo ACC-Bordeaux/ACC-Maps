@@ -62,7 +62,7 @@
         </svg>
       </button>
     {/if}
-    <a class="brand" href={resolve('/parcours')} aria-label="ACC Maps, accueil">
+    <a class="brand" href={resolve('/sorties')} aria-label="ACC Maps, accueil">
       <img src={logo} alt="" height="44" width="82" />
       <span>MAPS</span>
     </a>
