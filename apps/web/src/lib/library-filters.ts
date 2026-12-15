@@ -17,6 +17,12 @@ const num = (v: string | null) => {
   return Number.isFinite(n) && n >= 0 ? n : undefined;
 };
 
+/** Desktop only: the library as a grid of cards or as a table. Lives in the URL (`?vue=liste`) too. */
+export type LibraryView = 'grid' | 'list';
+
+export const parseView = (p: Pick<URLSearchParams, 'get'>): LibraryView =>
+  p.get('vue') === 'liste' ? 'list' : 'grid';
+
 /** Filters and sort live in the URL (shareable search, back button): this reads them, ignoring anything invalid. */
 export function parseFilters(p: Pick<URLSearchParams, 'get'>): RouteFilters {
   const discipline = p.get('pratique');
@@ -39,7 +45,7 @@ export function parseFilters(p: Pick<URLSearchParams, 'get'>): RouteFilters {
 }
 
 /** The query string (with its `?`, or empty) of a set of filters; defaults are left out. */
-export function toQuery(f: RouteFilters): string {
+export function toQuery(f: RouteFilters, view: LibraryView = 'grid'): string {
   const p = new URLSearchParams();
   const set = (k: string, v: string | number | undefined) =>
     v !== undefined && v !== '' && p.set(k, String(v));
@@ -53,6 +59,7 @@ export function toQuery(f: RouteFilters): string {
   set('dmax', f.gainMaxM);
   set('vent', f.wind);
   if (f.sort && f.sort !== DEFAULT_SORT) set('tri', f.sort);
+  if (view === 'list') set('vue', 'liste');
   const s = p.toString();
   return s ? `?${s}` : '';
 }

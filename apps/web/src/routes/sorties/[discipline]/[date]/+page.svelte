@@ -15,6 +15,7 @@
   import CounterHelp from '../../../../lib/CounterHelp.svelte';
   import ElevationProfile from '../../../../lib/ElevationProfile.svelte';
   import {
+    formatDuration,
     formatInt,
     formatKm,
     formatLocalMoment,
@@ -26,6 +27,7 @@
   import MemberHeader from '../../../../lib/MemberHeader.svelte';
   import SlotTag from '../../../../lib/SlotTag.svelte';
   import TrackMap from '../../../../lib/TrackMap.svelte';
+  import { desktop } from '../../../../lib/viewport.svelte.js';
   let { data } = $props();
 
   let ride = $state<PublicGroupRide | null>(null);
@@ -63,148 +65,198 @@
 </svelte:head>
 
 {#if notFound}
-  <MemberHeader user={data.user} />
+  {#if !desktop.current}<MemberHeader user={data.user} />{/if}
   <main class="state">
     <h1>Sortie introuvable</h1>
     <p>Cette sortie n'existe plus : elle a peut-être été supprimée de la planification.</p>
     <a class="btn" href={resolve('/parcours')}>Voir tous les parcours du club</a>
   </main>
 {:else if error}
-  <MemberHeader user={data.user} />
+  {#if !desktop.current}<MemberHeader user={data.user} />{/if}
   <main class="state" role="alert"><p>{error}</p></main>
 {:else if !ride}
-  <MemberHeader user={data.user} />
+  {#if !desktop.current}<MemberHeader user={data.user} />{/if}
   <Loader label="Chargement de la sortie" />
 {:else}
-  <div class="hero">
-    <MemberHeader user={data.user} />
-    <div class="hero-body">
-      <span class="group">Groupe du {GROUP_RIDE_DAY_LABELS[ride.day].toLowerCase()}</span>
-      <span class="kind">
-        Sortie du club{ride.discipline !== 'road' ? ` · ${DISCIPLINE_LABELS[ride.discipline]}` : ''}
-      </span>
-      <h1>{formatLongDate(ride.date)}</h1>
-      {#if announcement?.publishedAt}
-        <p class="when">
-          Publiée dans #{announcement.channelName} · {formatPublishedAt(announcement.publishedAt)}
-        </p>
-      {:else if announcement?.scheduledFor}
-        <p class="when">
-          Publication prévue dans #{announcement.channelName} · {formatLocalMoment(
-            announcement.scheduledFor,
-          )}
-        </p>
-      {/if}
-    </div>
-  </div>
+  {#snippet when()}
+    {#if announcement?.publishedAt}
+      <p class="when">
+        Publiée dans #{announcement.channelName} · {formatPublishedAt(
+          announcement.publishedAt,
+        )}{#if desktop.current && count > 1}
+          · deux parcours au choix{/if}
+      </p>
+    {:else if announcement?.scheduledFor}
+      <p class="when">
+        Publication prévue dans #{announcement.channelName} · {formatLocalMoment(
+          announcement.scheduledFor,
+        )}
+      </p>
+    {/if}
+  {/snippet}
 
-  <main class="content">
-    <p class="intro">
-      {#if count > 1}Deux parcours au choix pour cette sortie. Télécharge celui que tu fais et
-        charge-le sur ton compteur.{:else}Un seul parcours pour cette sortie. Télécharge-le et
-        charge-le sur ton compteur.{/if}
-    </p>
-
-    {#each ride.routes as { slot, route, track, profile, gpxUrl } (slot)}
-      <article
-        class="ride-card"
-        aria-label="{route.name}, {slot === 'sat'
-          ? 'parcours du jour'
-          : slot.endsWith('_short')
-            ? 'courte'
-            : 'longue'}"
-      >
-        <div class="mini-map">
-          <TrackMap
-            {track}
-            label="Carte du {route.name}"
-            cursor={cursors[slot] ?? null}
-            draggable={false}
-          />
-          <span class="slot-wrap">
-            <SlotTag
-              {slot}
-              label={slot === 'sat' ? 'Parcours' : slot.endsWith('_short') ? 'Courte' : 'Longue'}
-            />
+  {#if desktop.current}
+    <header class="desk-head">
+      <div class="titles">
+        <p class="line">
+          <span class="group day-{ride.day}">
+            Groupe du {GROUP_RIDE_DAY_LABELS[ride.day].toLowerCase()}
           </span>
-        </div>
-        <div class="card-body">
-          <div class="title">
-            <h2>{route.name}</h2>
-            <span class="meta">
-              {[
-                DISCIPLINE_LABELS[route.discipline],
-                route.relief ? RELIEF_LABELS[route.relief] : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+          <span class="kicker">
+            SORTIE DU CLUB{ride.discipline !== 'road'
+              ? ` · ${DISCIPLINE_LABELS[ride.discipline]}`
+              : ''}
+          </span>
+        </p>
+        <h1>{formatLongDate(ride.date)}</h1>
+        {@render when()}
+      </div>
+      <a class="btn ghost all-btn" href={resolve('/parcours')}>Voir tous les parcours</a>
+    </header>
+  {:else}
+    <div class="hero">
+      <MemberHeader user={data.user} />
+      <div class="hero-body">
+        <span class="group">Groupe du {GROUP_RIDE_DAY_LABELS[ride.day].toLowerCase()}</span>
+        <span class="kind">
+          Sortie du club{ride.discipline !== 'road'
+            ? ` · ${DISCIPLINE_LABELS[ride.discipline]}`
+            : ''}
+        </span>
+        <h1>{formatLongDate(ride.date)}</h1>
+        {@render when()}
+      </div>
+    </div>
+  {/if}
+
+  <main class="content" class:desk={desktop.current} class:single={count === 1}>
+    {#if !desktop.current}<p class="intro">
+        {#if count > 1}Deux parcours au choix pour cette sortie. Télécharge celui que tu fais et
+          charge-le sur ton compteur.{:else}Un seul parcours pour cette sortie. Télécharge-le et
+          charge-le sur ton compteur.{/if}
+      </p>{/if}
+    <div class="cards">
+      {#each ride.routes as { slot, route, track, profile, gpxUrl } (slot)}
+        <article
+          class="ride-card"
+          aria-label="{route.name}, {slot === 'sat'
+            ? 'parcours du jour'
+            : slot.endsWith('_short')
+              ? 'courte'
+              : 'longue'}"
+        >
+          <div class="mini-map">
+            <TrackMap
+              {track}
+              label="Carte du {route.name}"
+              cursor={cursors[slot] ?? null}
+              draggable={false}
+            />
+            <span class="slot-wrap">
+              <SlotTag
+                {slot}
+                label={slot === 'sat' ? 'Parcours' : slot.endsWith('_short') ? 'Courte' : 'Longue'}
+              />
             </span>
           </div>
-          <dl class="stats">
-            <div>
-              <dt>Distance</dt>
-              <dd>{formatKm(route.distanceM)}</dd>
+          <div class="card-body">
+            <div class="title">
+              <h2>{route.name}</h2>
+              <span class="meta">
+                {[
+                  DISCIPLINE_LABELS[route.discipline],
+                  route.relief ? RELIEF_LABELS[route.relief] : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
             </div>
-            <div>
-              <dt>Dénivelé +</dt>
-              <dd>
-                {route.elevationGainM === null ? '—' : `${formatInt(route.elevationGainM)} m`}
-              </dd>
-            </div>
-          </dl>
-          {#if profile.length > 1}
-            <div class="profile">
-              <ElevationProfile
-                {profile}
-                label="Profil altimétrique du {route.name}"
-                onhover={(f) => (cursors[slot] = f === null ? null : trackPosition(track, f))}
-              />
-            </div>
-          {/if}
-          {#if gpxUrl}
-            {@const download = publicRideGpxUrl(ride.discipline, ride.date, slot)}
-            <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- file download, not a page -->
-            <a class="btn primary" href={download} download>
-              <svg
-                viewBox="0 0 24 24"
-                width="22"
-                height="22"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M12 4v11M7 11l5 5 5-5M5 20h14" />
-              </svg>
-              Télécharger le GPX
+            <dl class="stats">
+              <div>
+                <dt>Distance</dt>
+                <dd>{formatKm(route.distanceM)}</dd>
+              </div>
+              <div>
+                <dt>Dénivelé +</dt>
+                <dd>
+                  {route.elevationGainM === null ? '—' : `${formatInt(route.elevationGainM)} m`}
+                </dd>
+              </div>
+              {#if desktop.current}
+                <div>
+                  <dt>À 27 km/h</dt>
+                  <dd>{formatDuration(route.distanceM)}</dd>
+                </div>
+              {/if}
+            </dl>
+            {#if profile.length > 1}
+              <div class="profile">
+                <ElevationProfile
+                  {profile}
+                  label="Profil altimétrique du {route.name}"
+                  axis={desktop.current}
+                  onhover={(f) => (cursors[slot] = f === null ? null : trackPosition(track, f))}
+                />
+              </div>
+            {/if}
+            {#if gpxUrl}
+              {@const download = publicRideGpxUrl(ride.discipline, ride.date, slot)}
+              <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- file download, not a page -->
+              <a class="btn primary" href={download} download>
+                <svg
+                  viewBox="0 0 24 24"
+                  width="22"
+                  height="22"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 4v11M7 11l5 5 5-5M5 20h14" />
+                </svg>
+                Télécharger le GPX
+              </a>
+            {:else}
+              <p class="missing" role="status">
+                Le fichier GPX n'est pas disponible pour le moment.
+              </p>
+            {/if}
+            <a class="btn ghost" href={resolve('/parcours/[id]', { id: String(route.id) })}>
+              Voir le détail du parcours
             </a>
-          {:else}
-            <p class="missing" role="status">Le fichier GPX n'est pas disponible pour le moment.</p>
-          {/if}
-          <a class="btn ghost" href={resolve('/parcours/[id]', { id: String(route.id) })}>
-            Voir le détail du parcours
-          </a>
-        </div>
-      </article>
-    {/each}
+          </div>
+        </article>
+      {/each}
+    </div>
 
-    <section class="help ride-card">
-      <button
-        type="button"
-        class="help-toggle"
-        aria-expanded={helpOpen}
-        aria-controls="counter-help"
-        onclick={() => (helpOpen = !helpOpen)}
-      >
-        Comment l'envoyer sur mon compteur
-        <span aria-hidden="true">{helpOpen ? '−' : '+'}</span>
-      </button>
-      {#if helpOpen}<div id="counter-help" class="help-body"><CounterHelp /></div>{/if}
-    </section>
+    {#if desktop.current}
+      <section class="help ride-card" aria-labelledby="help-title">
+        <h2 id="help-title">Comment l'envoyer sur mon compteur</h2>
+        <CounterHelp columns />
+        <p class="note">
+          Distances et dénivelés estimés à partir du GPX. Vérifie les conditions et l'accès des
+          routes avant de partir.
+        </p>
+      </section>
+    {:else}
+      <section class="help ride-card">
+        <button
+          type="button"
+          class="help-toggle"
+          aria-expanded={helpOpen}
+          aria-controls="counter-help"
+          onclick={() => (helpOpen = !helpOpen)}
+        >
+          Comment l'envoyer sur mon compteur
+          <span aria-hidden="true">{helpOpen ? '−' : '+'}</span>
+        </button>
+        {#if helpOpen}<div id="counter-help" class="help-body"><CounterHelp /></div>{/if}
+      </section>
 
-    <a class="all" href={resolve('/parcours')}>Voir tous les parcours du club →</a>
+      <a class="all" href={resolve('/parcours')}>Voir tous les parcours du club →</a>
+    {/if}
   </main>
 {/if}
 
@@ -374,6 +426,102 @@
     color: var(--bleu-profond);
     font-weight: 700;
     font-size: 17px;
+  }
+  .cards {
+    display: contents;
+  }
+  /* Desktop: header, then the short and the long ride side by side, then the counter help */
+  .desk-head {
+    padding: 28px 32px 0;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .titles {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .line {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .desk-head .group {
+    color: #fff;
+    background: var(--bleu-profond);
+  }
+  .group.day-wed {
+    background: #1d6fb8;
+  }
+  .group.day-sat {
+    background: #c04f0a;
+  }
+  .group.day-sun {
+    background: #a02c78;
+  }
+  .kicker {
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 1.5px;
+  }
+  .desk-head h1 {
+    font-size: 40px;
+  }
+  .desk-head .when {
+    margin: 0;
+    opacity: 1;
+  }
+  .all-btn {
+    min-height: 52px;
+    height: auto;
+    justify-content: center;
+    border-color: var(--bleu-clair);
+    font-size: 16px;
+  }
+  .content.desk {
+    max-width: none;
+    margin: 0;
+    padding: 20px 32px 48px;
+    gap: 20px;
+  }
+  .content.desk .cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+  }
+  .content.desk .cards .ride-card {
+    flex: 1 1 420px;
+    min-width: 0;
+  }
+  .content.desk.single .cards .ride-card {
+    max-width: 760px;
+  }
+  .content.desk .mini-map {
+    height: 280px;
+  }
+  .content.desk .card-body {
+    padding: 24px 28px;
+  }
+  .content.desk .stats {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .content.desk .card-body :global(.btn) {
+    align-self: stretch;
+  }
+  .help {
+    padding: 24px 28px;
+  }
+  .help h2 {
+    margin: 0 0 16px;
+    font-size: 22px;
+    text-transform: none;
+  }
+  .help .note {
+    margin: 14px 0 0;
+    font-size: 14px;
   }
   .state {
     max-width: 720px;

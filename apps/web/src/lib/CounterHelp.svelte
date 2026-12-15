@@ -1,6 +1,6 @@
 <script lang="ts">
   /** How to get a GPX file onto a bike computer, brand by brand. Shown on a dark or a white background. */
-  let { dark = false }: { dark?: boolean } = $props();
+  let { dark = false, columns = false }: { dark?: boolean; columns?: boolean } = $props();
 
   const BRANDS = [
     ['Garmin', 'Ouvre le fichier avec Garmin Connect, puis envoie le parcours sur ton compteur.'],
@@ -10,7 +10,7 @@
   ] as const;
 </script>
 
-<ul class:dark>
+<ul class:dark class:columns>
   {#each BRANDS as [brand, text] (brand)}
     <li><strong>{brand}</strong><span>{text}</span></li>
   {/each}
@@ -24,6 +24,11 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
+  }
+  /* Desktop: the four brands side by side */
+  .columns {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   li {
     display: flex;
