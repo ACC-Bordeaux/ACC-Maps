@@ -1,9 +1,16 @@
 <script lang="ts">
   import Loader from '../../../lib/Loader.svelte';
+  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
   import type { RouteSummary } from '@accmaps/shared';
-  import type { Discipline, Relief, Slot } from '@accmaps/shared';
   import { DISCIPLINE_LABELS, RELIEFS, RELIEF_LABELS, SLOTS, SLOT_LABELS } from '@accmaps/shared';
+  import {
+    parseAdminRouteList,
+    toAdminRouteListQuery,
+    type AdminRouteListState,
+    type SortKey,
+  } from '../../../lib/admin-route-list.js';
   import { getRouteUsage, listRoutes } from '../../../lib/api.js';
   import { ENABLED_DISCIPLINES } from '../../../lib/disciplines.js';
   import { formatDate, formatKm, formatMeters } from '../../../lib/format.js';
@@ -12,17 +19,33 @@
 
   let routes = $state<RouteSummary[] | null>(null);
   let error = $state<string | null>(null);
-  let q = $state('');
-  let disciplines = $state<Discipline[]>([]);
-  let reliefs = $state<Relief[]>([]);
-  let slots = $state<Slot[]>([]);
+  // Search, filters and sort live in the URL: the list survives a reload, the back button, and a
+  // round trip to a route's page (which gets the query back in `?liste=`)
+  const listState = $derived(parseAdminRouteList(page.url.searchParams));
+  const disciplines = $derived(listState.disciplines);
+  const reliefs = $derived(listState.reliefs);
+  const slots = $derived(listState.slots);
+  const sortKey = $derived(listState.sortKey);
+  const sortDir = $derived(listState.sortDir);
+  // Local copy of the search box so typing is never overwritten by the (async) URL update
+  let q = $derived(listState.q);
+  const listQuery = $derived(toAdminRouteListQuery(listState));
+  const routeHref = (id: number) =>
+    `${resolve('/admin/routes/[id]', { id: String(id) })}${listQuery ? `?liste=${encodeURIComponent(listQuery.slice(1))}` : ''}`;
+
+  function update(patch: Partial<AdminRouteListState>) {
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() + query string
+    void goto(`${resolve('/admin/routes')}${toAdminRouteListQuery({ ...listState, ...patch })}`, {
+      replace: true,
+      reset: false,
+    });
+  }
+  function toggle<T>(current: T[], value: T): T[] {
+    return current.includes(value) ? current.filter((v) => v !== value) : [...current, value];
+  }
 
   // Slots scheduled today or later, per route (absent = never scheduled = 0)
   let upcoming = $state(new Map<number, number>());
-  type SortKey = 'name' | 'discipline' | 'distance' | 'gain' | 'upcoming' | 'slots' | 'createdAt';
-  // One column at a time: ascending, then descending, then the catalogue order again
-  let sortKey = $state<SortKey | null>(null);
-  let sortDir = $state<'asc' | 'desc'>('asc');
 
   $effect(() => {
     Promise.all([listRoutes(), getRouteUsage()]).then(
@@ -35,15 +58,11 @@
   });
 
   const upcomingOf = (id: number) => upcoming.get(id) ?? 0;
+  // One column at a time: ascending, then descending, then the catalogue order again
   function cycleSort(key: SortKey) {
-    if (sortKey !== key) {
-      sortKey = key;
-      sortDir = 'asc';
-    } else if (sortDir === 'asc') {
-      sortDir = 'desc';
-    } else {
-      sortKey = null;
-    }
+    if (sortKey !== key) update({ sortKey: key, sortDir: 'asc' });
+    else if (sortDir === 'asc') update({ sortDir: 'desc' });
+    else update({ sortKey: null, sortDir: 'asc' });
   }
   const sortArrow = (key: SortKey) => (sortKey !== key ? '↕' : sortDir === 'asc' ? '↑' : '↓');
   const ariaSort = (key: SortKey) =>
@@ -92,10 +111,7 @@
   );
 
   function reset() {
-    q = '';
-    disciplines = [];
-    reliefs = [];
-    slots = [];
+    update({ q: '', disciplines: [], reliefs: [], slots: [] });
   }
 </script>
 
@@ -131,7 +147,11 @@
         id="q"
         type="search"
         placeholder="Rechercher : nom, fichier, n° de parcours…"
-        bind:value={q}
+        value={q}
+        oninput={(e) => {
+          q = e.currentTarget.value;
+          update({ q });
+        }}
       />
     </div>
     <div class="groups">
@@ -139,7 +159,12 @@
         <legend>Pratique</legend>
         {#each ENABLED_DISCIPLINES as d (d)}
           <label class="chip">
-            <input type="checkbox" value={d} bind:group={disciplines} />
+            <input
+              type="checkbox"
+              value={d}
+              checked={disciplines.includes(d)}
+              onchange={() => update({ disciplines: toggle(disciplines, d) })}
+            />
             <span>{DISCIPLINE_LABELS[d]}</span>
           </label>
         {/each}
@@ -148,7 +173,12 @@
         <legend>Relief</legend>
         {#each RELIEFS as r (r)}
           <label class="chip">
-            <input type="checkbox" value={r} bind:group={reliefs} />
+            <input
+              type="checkbox"
+              value={r}
+              checked={reliefs.includes(r)}
+              onchange={() => update({ reliefs: toggle(reliefs, r) })}
+            />
             <span>{RELIEF_LABELS[r]}</span>
           </label>
         {/each}
@@ -157,7 +187,12 @@
         <legend>Convient pour</legend>
         {#each SLOTS as s (s)}
           <label class="chip slot slot-{s}">
-            <input type="checkbox" value={s} bind:group={slots} />
+            <input
+              type="checkbox"
+              value={s}
+              checked={slots.includes(s)}
+              onchange={() => update({ slots: toggle(slots, s) })}
+            />
             <span>{SLOT_LABELS[s]}</span>
           </label>
         {/each}
@@ -184,7 +219,8 @@
   <ul class="cards" aria-label="Liste des parcours">
     {#each shown as p (p.id)}
       <li>
-        <a class="card-link" href={resolve('/admin/routes/[id]', { id: String(p.id) })}>
+        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() + query string, see routeHref -->
+        <a class="card-link" href={routeHref(p.id)}>
           <div class="thumb">
             <TrackPreview
               track={p.thumb}
@@ -367,12 +403,8 @@
             </td>
             <td>{formatDate(p.createdAt)}</td>
             <td class="num edit">
-              <a
-                href={resolve('/admin/routes/[id]', { id: String(p.id) })}
-                aria-label="Modifier {p.name}"
-              >
-                Modifier
-              </a>
+              <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() + query string, see routeHref -->
+              <a href={routeHref(p.id)} aria-label="Modifier {p.name}"> Modifier </a>
             </td>
           </tr>
         {:else}

@@ -3,6 +3,8 @@
   import { goto, invalidateAll } from '$app/navigation';
   import Toast from '../../../../lib/Toast.svelte';
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
+  import { sanitizeAdminRouteListQuery } from '../../../../lib/admin-route-list.js';
   import type { Discipline, Slot } from '@accmaps/shared';
   import {
     ApiRequestError,
@@ -18,6 +20,10 @@
   import RouteStats from '../../../../lib/RouteStats.svelte';
 
   let { data } = $props();
+  // The list the mapper came from (search, filters, sort), given back by `?liste=`
+  const listHref = $derived(
+    `${resolve('/admin/routes')}${sanitizeAdminRouteListQuery(page.url.searchParams.get('liste'))}`,
+  );
   const route = $derived(data.route);
 
   // Editable copy of the saved values (the track and the file cannot be changed)
@@ -45,7 +51,8 @@
     saving = true;
     try {
       await updateRoute(route.id, { name: name.trim(), discipline, slots });
-      await goto(resolve('/admin/routes'));
+      // eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() + query string
+      await goto(listHref);
     } catch (err) {
       errorMessage = err instanceof Error ? err.message : String(err);
     } finally {
@@ -83,7 +90,8 @@
     deleting = true;
     try {
       await deleteRoute(route.id);
-      await goto(resolve('/admin/routes'));
+      // eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() + query string
+      await goto(listHref);
     } catch (err) {
       confirmDelete = false;
       errorMessage = err instanceof Error ? err.message : String(err);
@@ -95,7 +103,8 @@
 
 <svelte:head><title>{route.name} · ACC Maps admin</title></svelte:head>
 
-<a class="back" href={resolve('/admin/routes')}>← Bibliothèque des parcours</a>
+<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() + query string, see listHref -->
+<a class="back" href={listHref}>← Bibliothèque des parcours</a>
 <div class="head">
   <h1 class="page-title">{route.name}</h1>
   <span class="muted">{dates}</span>
@@ -223,7 +232,8 @@
         Supprimer le parcours
       </button>
       <div class="right">
-        <a class="btn ghost" href={resolve('/admin/routes')}>Annuler</a>
+        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() + query string, see listHref -->
+        <a class="btn ghost" href={listHref}>Annuler</a>
         <button class="btn" type="submit" disabled={saving || deleting || mismatch}>
           {saving ? 'Enregistrement…' : 'Enregistrer'}
         </button>
