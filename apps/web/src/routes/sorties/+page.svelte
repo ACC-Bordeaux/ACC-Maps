@@ -14,7 +14,14 @@
   import { ApiRequestError } from '../../lib/api.js';
   import MemberHeader from '../../lib/MemberHeader.svelte';
   import { getProgram } from '../../lib/member-api.js';
-  import { formatShortDay, formatWeek, groupByWeek, mondayOf } from '../../lib/program.js';
+  import {
+    dateOfDay,
+    formatDayLabel,
+    formatShortDay,
+    formatWeek,
+    groupByWeek,
+    mondayOf,
+  } from '../../lib/program.js';
   import SlotTag from '../../lib/SlotTag.svelte';
   import { desktop } from '../../lib/viewport.svelte.js';
   let { data } = $props();
@@ -58,6 +65,21 @@
   // The season is the calendar year of the first upcoming ride
   const season = $derived((program?.rides[0]?.date ?? program?.from ?? '').slice(0, 4));
 
+  /** The label of a slot inside a week card, where the day is already named */
+  const slotWord = (slot: keyof typeof SLOT_LABELS) =>
+    slot === 'sat' ? 'Samedi' : slot.endsWith('_short') ? 'Courte' : 'Longue';
+  /** The days of a week card, in order. Future weeks also list the days that have no route yet. */
+  function cardDays(week: (typeof weeks)[number]) {
+    const future = week.monday > thisMonday;
+    return GROUP_RIDE_DAYS.filter((d) => !day || d === day).flatMap((d) => {
+      const ride = week.rides.find((r) => r.day === d);
+      if (!ride && !future) return [];
+      return [
+        { day: d, date: ride?.date ?? dateOfDay(week.monday, d), routes: ride?.routes ?? [] },
+      ];
+    });
+  }
+
   function pick(next: GroupRideDay | undefined) {
     shown = WEEKS_STEP;
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() + query string
@@ -87,8 +109,10 @@
 
 {#if desktop.current}
   <header class="desk-head">
-    {#if season}<span class="kicker">SAISON {season}</span>{/if}
-    <h1>Programme</h1>
+    <div>
+      {#if season}<span class="kicker">SAISON {season}</span>{/if}
+      <h1>Programme</h1>
+    </div>
     {@render tabs()}
   </header>
 {:else}
@@ -116,6 +140,51 @@
         ? 'Aucune sortie programmée ce jour-là pour le moment.'
         : 'Aucune sortie programmée pour le moment.'}
     </p>
+  {:else if desktop.current}
+    <div class="week-grid">
+      {#each visible as week (week.monday)}
+        {@const current = week.monday === thisMonday}
+        <section class="week-card" class:current aria-labelledby="week-{week.monday}">
+          <div class="card-head">
+            <h2 id="week-{week.monday}">{formatWeek(week.monday, week.sunday)}</h2>
+            <span class="badge" class:badge-on={current}>
+              {current ? 'Cette semaine' : 'Programmé'}
+            </span>
+          </div>
+          {#each cardDays(week) as d (d.day)}
+            {#if d.routes.length}
+              <a
+                class="day"
+                href={resolve('/sorties/[discipline]/[date]', { discipline, date: d.date })}
+              >
+                <strong class="day-name">{formatDayLabel(d.date, week.monday)}</strong>
+                <ul>
+                  {#each d.routes as r (r.slot)}
+                    <li>
+                      <SlotTag slot={r.slot} label={slotWord(r.slot)} />
+                      <span class="route-name">{r.name}</span>
+                      <span class="numbers">
+                        {formatKm(r.distanceM)} · {formatMeters(r.elevationGainM)}
+                      </span>
+                    </li>
+                  {/each}
+                </ul>
+              </a>
+            {:else}
+              <div class="day empty">
+                <strong class="day-name">{formatDayLabel(d.date, week.monday)}</strong>
+                <em>Pas encore de parcours</em>
+              </div>
+            {/if}
+          {/each}
+        </section>
+      {/each}
+    </div>
+    {#if weeks.length > shown}
+      <button type="button" class="more" onclick={() => (shown += WEEKS_STEP)}>
+        Voir plus de semaines
+      </button>
+    {/if}
   {:else}
     {#each visible as week (week.monday)}
       <section>
@@ -277,27 +346,129 @@
     font-weight: 700;
     cursor: pointer;
   }
-  /* Desktop: left-aligned beside the side column */
+  /* Desktop: week cards two by two, beside the side column */
   .desk-head {
     padding: 28px 32px 0;
-    max-width: 860px;
     display: flex;
-    flex-direction: column;
-    gap: 8px;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
   }
   .desk-head .kicker {
     color: var(--bleu-profond);
+    font-size: 13px;
   }
   .desk-head h1 {
-    font-size: 40px;
+    margin: 4px 0 0;
+    font-size: 32px;
+  }
+  .desk-head .tabs button {
+    font-size: 14px;
   }
   .desk-head .tabs {
     background: #fff;
-    max-width: 420px;
+    width: 340px;
+    flex: none;
   }
   main.desk {
-    max-width: 860px;
+    max-width: none;
     margin: 0;
     padding: 20px 32px 48px;
+  }
+  .week-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(480px, 1fr));
+    gap: 20px;
+    align-items: start;
+  }
+  .week-card {
+    background: #fff;
+    border-radius: 16px;
+    border: 2px solid transparent;
+    overflow: hidden;
+  }
+  .week-card.current {
+    border-color: var(--bleu-profond);
+  }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px;
+    border-bottom: 2px solid var(--voile);
+  }
+  .card-head h2 {
+    margin: 0;
+    font-size: 17px;
+  }
+  .badge {
+    padding: 3px 12px;
+    border-radius: 12px;
+    background: var(--voile);
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .badge-on {
+    background: var(--bleu-profond);
+    color: #fff;
+  }
+  .day {
+    font-size: 14px;
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+    min-height: 44px;
+    padding: 14px 20px;
+    border-bottom: 2px solid var(--voile);
+    color: inherit;
+    text-decoration: none;
+  }
+  .day:last-child {
+    border-bottom: 0;
+  }
+  a.day:hover {
+    background: var(--voile);
+  }
+  .day-name {
+    font-size: 14px;
+    padding-top: 3px;
+  }
+  .day ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .day li {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    min-height: 28px;
+  }
+  .day li :global(.tag) {
+    justify-self: start;
+    margin: 0;
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 20px;
+  }
+  .route-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .numbers {
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .empty em {
+    padding-top: 3px;
   }
 </style>

@@ -70,16 +70,6 @@
     });
   }
 
-  // "36 parcours · Route, vallonné"
-  const summary = $derived(
-    [
-      filters.discipline ? DISCIPLINE_LABELS[filters.discipline] : null,
-      filters.relief ? RELIEF_LABELS[filters.relief].toLowerCase() : null,
-    ]
-      .filter(Boolean)
-      .join(', '),
-  );
-
   // --- Filters sheet: edited as a draft, applied with "Voir N parcours" ---
   let sheetOpen = $state(false);
   let draft = $state<RouteFilters>({});
@@ -137,7 +127,7 @@
   </div>
 
   <main>
-    <div class="chips" role="group" aria-label="Filtres rapides">
+    <div class="bar">
       <button type="button" class="chip on" onclick={openSheet}>
         <svg
           viewBox="0 0 24 24"
@@ -153,7 +143,22 @@
         </svg>
         Filtres{count ? ` · ${count}` : ''}
       </button>
-      {#if showPractice}
+      <label class="sort">
+        <span class="sr-only">Trier par</span>
+        <select
+          value={filters.sort ?? DEFAULT_SORT}
+          onchange={(e) =>
+            apply({ ...filters, sort: e.currentTarget.value as RouteFilters['sort'] })}
+        >
+          {#each ROUTE_SORTS.filter((s) => s !== 'recent') as s (s)}
+            <option value={s}>{ROUTE_SORT_LABELS[s]}</option>
+          {/each}
+        </select>
+      </label>
+    </div>
+
+    {#if showPractice}
+      <div class="chips" role="group" aria-label="Pratique">
         <button
           type="button"
           class="chip"
@@ -174,27 +179,8 @@
             {DISCIPLINE_LABELS[d]}
           </button>
         {/each}
-      {/if}
-    </div>
-
-    <div class="bar">
-      <p class="count" aria-live="polite">
-        {#if library}<strong>{results.length} parcours</strong>{#if summary}
-            · {summary}{/if}{/if}
-      </p>
-      <label class="sort">
-        <span class="sr-only">Trier par</span>
-        <select
-          value={filters.sort ?? DEFAULT_SORT}
-          onchange={(e) =>
-            apply({ ...filters, sort: e.currentTarget.value as RouteFilters['sort'] })}
-        >
-          {#each ROUTE_SORTS.filter((s) => s !== 'recent') as s (s)}
-            <option value={s}>{ROUTE_SORT_LABELS[s]}</option>
-          {/each}
-        </select>
-      </label>
-    </div>
+      </div>
+    {/if}
 
     {#if loadError}
       <div class="state" role="alert">
@@ -459,6 +445,9 @@
     background: var(--slot-bg);
     color: var(--slot-fg);
     border-color: var(--slot-border);
+  }
+  .sort {
+    margin-left: auto;
   }
   .bar {
     display: flex;

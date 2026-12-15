@@ -8,7 +8,7 @@ export interface ProgramWeek {
   rides: PublicProgramRide[];
 }
 
-const addDays = (date: IsoDate, n: number): IsoDate => {
+export const addDays = (date: IsoDate, n: number): IsoDate => {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
@@ -57,3 +57,20 @@ export const formatShortDay = (date: IsoDate): string => {
   const label = weekday.charAt(0).toUpperCase() + weekday.slice(1);
   return `${label.endsWith('.') ? label : `${label}.`} ${dayNumber(date)}`;
 };
+
+const DAY_OFFSETS: Record<GroupRideDay, number> = { wed: 2, sat: 5, sun: 6 };
+
+/** The date of a ride day within the week starting on `monday`. */
+export const dateOfDay = (monday: IsoDate, day: GroupRideDay): IsoDate =>
+  addDays(monday, DAY_OFFSETS[day]);
+
+/** `Mercredi 16`, `Samedi 2 janv.` (the month only when it differs from the week's Monday). */
+export function formatDayLabel(date: IsoDate, monday: IsoDate): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  const weekday = d.toLocaleDateString('fr-FR', { weekday: 'long', timeZone: 'UTC' });
+  const month =
+    date.slice(0, 7) === monday.slice(0, 7)
+      ? ''
+      : ` ${d.toLocaleDateString('fr-FR', { month: 'short', timeZone: 'UTC' })}`;
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${dayNumber(date)}${month}`;
+}

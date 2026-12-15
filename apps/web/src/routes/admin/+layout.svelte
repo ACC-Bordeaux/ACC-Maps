@@ -110,6 +110,8 @@
             referrerpolicy="no-referrer"
             onerror={() => (photoFailed = true)}
           />
+        {:else}
+          <span class="photo initials" aria-hidden="true">{initials}</span>
         {/if}
         <div class="names">
           <span class="who">{data.user.name}</span>
@@ -142,8 +144,9 @@
     min-height: 100vh;
   }
   aside {
-    flex: 1 1 232px;
-    max-width: 260px;
+    /* Fixed width, the same as the member space's side column */
+    flex: 0 0 232px;
+    width: 232px;
     background: var(--bleu-profond);
     color: #fff;
     padding: 22px 16px;
@@ -219,6 +222,15 @@
     border-radius: 50%;
     object-fit: cover;
   }
+  /* Stand-in avatar when there is no Slack photo, or it fails to load */
+  .initials {
+    display: grid;
+    place-items: center;
+    background: #fff;
+    color: var(--bleu-profond);
+    font-weight: 700;
+    font-size: 13px;
+  }
   .who {
     font-weight: 700;
     font-size: 13px;
@@ -228,13 +240,22 @@
   }
   .member-link {
     margin-top: 6px;
-    align-self: flex-start;
-    min-height: 36px;
+    align-self: stretch;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 22px;
+    border: 1px solid var(--bleu-clair);
+    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
     color: #fff;
     font-size: 13px;
     font-weight: 700;
+    text-decoration: none;
+  }
+  .member-link:hover {
+    background: rgba(255, 255, 255, 0.12);
   }
   .hint {
     margin: 4px 0 0;
@@ -243,10 +264,11 @@
   }
   .user button {
     margin-top: 6px;
-    align-self: flex-start;
-    min-height: 36px;
+    align-self: stretch;
+    justify-content: center;
+    min-height: 44px;
     padding: 0 14px;
-    border-radius: 20px;
+    border-radius: 22px;
     border: 1px solid var(--bleu-clair);
     background: transparent;
     color: #fff;
@@ -290,6 +312,7 @@
     /* The blue bar with the signed-in user stays at the top of the screen */
     aside {
       max-width: none;
+      width: auto;
       position: sticky;
       top: 0;
       z-index: 20;

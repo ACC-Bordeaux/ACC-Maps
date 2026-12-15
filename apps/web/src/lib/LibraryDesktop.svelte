@@ -45,14 +45,6 @@
   } = $props();
 
   const showPractice = ENABLED_DISCIPLINES.length > 1;
-  const summary = $derived(
-    [
-      filters.discipline ? DISCIPLINE_LABELS[filters.discipline] : null,
-      filters.relief ? RELIEF_LABELS[filters.relief].toLowerCase() : null,
-    ]
-      .filter(Boolean)
-      .join(', ') || 'tous les parcours',
-  );
 
   function toggleSlot(s: Slot) {
     const cur = filters.slots ?? [];
@@ -281,9 +273,6 @@
   </section>
 
   <div class="bar">
-    <p class="count" aria-live="polite">
-      {#if loaded}<strong>{results.length} parcours</strong> · {summary}{/if}
-    </p>
     <label class="sort">
       <span>Trier par</span>
       <select
@@ -420,12 +409,12 @@
   }
   .kicker {
     font-weight: 700;
-    font-size: 14px;
+    font-size: 13px;
     letter-spacing: 1.5px;
   }
   h1 {
     margin: 4px 0 0;
-    font-size: 40px;
+    font-size: 32px;
     line-height: 1.1;
     text-transform: uppercase;
   }
@@ -452,7 +441,7 @@
     color: var(--bleu-profond);
     font: inherit;
     font-weight: 700;
-    font-size: 16px;
+    font-size: 14px;
     cursor: pointer;
   }
   .view button.on,
@@ -489,7 +478,7 @@
     border-radius: 26px;
     padding: 0 24px;
     font: inherit;
-    font-size: 16px;
+    font-size: 14px;
     color: var(--bleu-profond);
   }
   fieldset {
@@ -506,8 +495,8 @@
     padding: 0;
     margin-bottom: 8px;
     font-weight: 700;
-    font-size: 14px;
-    letter-spacing: 1.5px;
+    font-size: 12px;
+    letter-spacing: 0.6px;
     text-transform: uppercase;
   }
   .row {
@@ -524,7 +513,7 @@
     color: var(--bleu-profond);
     font: inherit;
     font-weight: 700;
-    font-size: 15px;
+    font-size: 14px;
     cursor: pointer;
   }
   .chip.on {
@@ -559,7 +548,7 @@
     color: var(--bleu-profond);
     padding: 0 18px;
     font: inherit;
-    font-size: 16px;
+    font-size: 14px;
   }
   .reset {
     min-height: 44px;
@@ -569,7 +558,7 @@
     color: var(--bleu-profond);
     font: inherit;
     font-weight: 700;
-    font-size: 16px;
+    font-size: 13px;
     text-decoration: underline;
     cursor: pointer;
   }
@@ -581,9 +570,10 @@
   }
   .count {
     margin: 0;
-    font-size: 18px;
+    font-size: 14px;
   }
   .sort {
+    margin-left: auto;
     display: inline-flex;
     align-items: center;
     gap: 12px;
@@ -598,14 +588,14 @@
   }
   .state p {
     margin: 0;
-    font-size: 18px;
+    font-size: 14px;
   }
   .btn {
     min-height: 48px;
     height: auto;
     padding: 0 22px;
     justify-content: center;
-    font-size: 16px;
+    font-size: 14px;
   }
   .btn.primary {
     background: var(--bleu-profond);
@@ -613,6 +603,12 @@
   }
   .btn.ghost {
     border-color: var(--bleu-profond);
+  }
+  .tags :global(.tag),
+  td :global(.tag) {
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 20px;
   }
   .none {
     display: inline-block;
@@ -665,11 +661,11 @@
     padding: 16px 20px 0;
   }
   .name {
-    font-size: 22px;
+    font-size: 18px;
     text-transform: uppercase;
   }
   .meta {
-    font-size: 14px;
+    font-size: 13px;
     text-align: right;
   }
   .top:focus-visible {
@@ -686,7 +682,7 @@
     margin: 0;
     display: flex;
     gap: 18px;
-    font-size: 20px;
+    font-size: 17px;
   }
   .tags {
     margin: 0;
@@ -708,7 +704,7 @@
   table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 15px;
+    font-size: 14px;
   }
   th,
   td {
@@ -735,7 +731,7 @@
     gap: 14px;
     min-height: 44px;
     color: inherit;
-    font-size: 17px;
+    font-size: 15px;
     text-transform: uppercase;
     text-decoration: none;
   }

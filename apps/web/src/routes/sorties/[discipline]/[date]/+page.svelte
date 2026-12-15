@@ -464,11 +464,11 @@
   }
   .kicker {
     font-weight: 700;
-    font-size: 14px;
+    font-size: 13px;
     letter-spacing: 1.5px;
   }
   .desk-head h1 {
-    font-size: 40px;
+    font-size: 32px;
   }
   .desk-head .when {
     margin: 0;
@@ -479,7 +479,7 @@
     height: auto;
     justify-content: center;
     border-color: var(--bleu-clair);
-    font-size: 16px;
+    font-size: 14px;
   }
   .content.desk {
     max-width: none;
@@ -499,6 +499,25 @@
   .content.desk.single .cards .ride-card {
     max-width: 760px;
   }
+  .content.desk h2 {
+    font-size: 18px;
+  }
+  .content.desk .meta {
+    font-size: 13px;
+  }
+  .content.desk dt {
+    font-size: 13px;
+  }
+  .content.desk dd {
+    font-size: 18px;
+  }
+  .content.desk .btn {
+    min-height: 48px;
+    font-size: 14px;
+  }
+  .content.desk .missing {
+    font-size: 13px;
+  }
   .content.desk .mini-map {
     height: 280px;
   }
@@ -514,9 +533,12 @@
   .help {
     padding: 24px 28px;
   }
+  .content.desk :global(.help li) {
+    font-size: 13px;
+  }
   .help h2 {
     margin: 0 0 16px;
-    font-size: 22px;
+    font-size: 17px;
     text-transform: none;
   }
   .help .note {
