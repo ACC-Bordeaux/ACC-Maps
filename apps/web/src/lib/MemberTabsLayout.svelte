@@ -28,7 +28,7 @@
 <style>
   .shell.desk {
     display: grid;
-    grid-template-columns: 248px minmax(0, 1fr);
+    grid-template-columns: 232px minmax(0, 1fr);
     min-height: 100vh;
   }
   /* Room for the fixed bar, so that the end of a page is never hidden behind it */

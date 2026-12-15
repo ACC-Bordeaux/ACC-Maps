@@ -290,7 +290,7 @@
     margin: 20px 32px 0;
     color: var(--bleu-profond);
     font-weight: 700;
-    font-size: 16px;
+    font-size: 13px;
   }
   .layout.desk {
     display: grid;
@@ -316,8 +316,38 @@
   .layout.desk .stats {
     grid-template-columns: repeat(4, 1fr);
   }
+  .layout.desk h1 {
+    font-size: 24px;
+  }
+  .layout.desk .chip {
+    font-size: 13px;
+  }
+  .layout.desk .for,
+  .layout.desk .hint,
+  .layout.desk .climbs li,
+  .layout.desk .legend {
+    font-size: 13px;
+  }
+  .layout.desk dt {
+    font-size: 13px;
+  }
   .layout.desk .stats dd {
-    font-size: 19px;
+    font-size: 18px;
+  }
+  .layout.desk .tabs button,
+  .layout.desk .help-btn {
+    font-size: 14px;
+  }
+  .layout.desk .send h2 {
+    font-size: 17px;
+  }
+  .layout.desk .dl {
+    min-height: 48px;
+    font-size: 14px;
+  }
+  .layout.desk .note,
+  .layout.desk .missing {
+    font-size: 12px;
   }
   .map {
     position: relative;

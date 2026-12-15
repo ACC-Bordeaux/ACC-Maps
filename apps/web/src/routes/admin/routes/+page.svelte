@@ -3,8 +3,18 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import type { RouteSummary } from '@accmaps/shared';
-  import { DISCIPLINE_LABELS, RELIEFS, RELIEF_LABELS, SLOTS, SLOT_LABELS } from '@accmaps/shared';
+  import type { Direction, RouteSummary } from '@accmaps/shared';
+  import {
+    DIRECTION_LABELS,
+    DIRECTIONS,
+    DISCIPLINE_LABELS,
+    RELIEFS,
+    RELIEF_LABELS,
+    SLOTS,
+    SLOT_LABELS,
+    ROUTE_SORT_LABELS,
+    headwindScore,
+  } from '@accmaps/shared';
   import {
     parseAdminRouteList,
     toAdminRouteListQuery,
@@ -14,8 +24,11 @@
   import { getRouteUsage, listRoutes } from '../../../lib/api.js';
   import { ENABLED_DISCIPLINES } from '../../../lib/disciplines.js';
   import { formatDate, formatKm, formatMeters } from '../../../lib/format.js';
+  import { listLibrary } from '../../../lib/member-api.js';
+  import BottomSheet from '../../../lib/BottomSheet.svelte';
   import SlotTag from '../../../lib/SlotTag.svelte';
   import TrackPreview from '../../../lib/TrackPreview.svelte';
+  import { adminMobile } from '../../../lib/viewport.svelte.js';
 
   let routes = $state<RouteSummary[] | null>(null);
   let error = $state<string | null>(null);
@@ -27,6 +40,7 @@
   const slots = $derived(listState.slots);
   const sortKey = $derived(listState.sortKey);
   const sortDir = $derived(listState.sortDir);
+  const wind = $derived(listState.wind);
   // Local copy of the search box so typing is never overwritten by the (async) URL update
   let q = $derived(listState.q);
   const listQuery = $derived(toAdminRouteListQuery(listState));
@@ -57,6 +71,15 @@
     );
   });
 
+  // Outbound direction of each route, for the "Face au vent" sort (only the public list carries it)
+  let directions = $state(new Map<number, Direction>());
+  $effect(() => {
+    listLibrary().then(
+      (l) => (directions = new Map(l.map((r) => [r.id, r.outboundDirection]))),
+      () => {}, // the sort then falls back to the distance
+    );
+  });
+
   const upcomingOf = (id: number) => upcoming.get(id) ?? 0;
   // One column at a time: ascending, then descending, then the catalogue order again
   function cycleSort(key: SortKey) {
@@ -80,6 +103,11 @@
     // Earliest suitable slot of the week; "Hors catégorie" last
     slots: (p) => (p.slots.length === 0 ? null : Math.min(...p.slots.map((s) => SLOTS.indexOf(s)))),
     createdAt: (p) => p.createdAt,
+    // Routes starting into the wind first; without a wind direction, the shortest first
+    wind: (p) => {
+      const d = directions.get(p.id);
+      return wind && d ? -headwindScore(d, wind) : p.distanceM;
+    },
   };
 
   function compare(a: string | number | null, b: string | number | null, dir: number): number {
@@ -107,11 +135,37 @@
   });
 
   const filtered = $derived(
-    q.trim() !== '' || disciplines.length > 0 || reliefs.length > 0 || slots.length > 0,
+    q.trim() !== '' ||
+      disciplines.length > 0 ||
+      reliefs.length > 0 ||
+      slots.length > 0 ||
+      wind !== undefined,
   );
 
+  // Mobile sort: the same choices as the member library (the table headers cover the rest on desktop)
+  const MOBILE_SORTS = ['distance_asc', 'distance_desc', 'gain_asc', 'gain_desc', 'wind'] as const;
+  type MobileSort = (typeof MOBILE_SORTS)[number];
+  const sortSelectValue = $derived<MobileSort | ''>(
+    sortKey === 'wind'
+      ? 'wind'
+      : sortKey === 'distance' || sortKey === 'gain'
+        ? (`${sortKey}_${sortDir}` as MobileSort)
+        : '',
+  );
+  function pickSort(value: string) {
+    if (value === 'wind') update({ sortKey: 'wind', sortDir: 'asc' });
+    else {
+      const [key, dir] = value.split('_') as ['distance' | 'gain', 'asc' | 'desc'];
+      update({ sortKey: key, sortDir: dir });
+    }
+  }
+
+  /** Mobile: the filters live in a bottom sheet opened by the "Filtres" button */
+  let sheetOpen = $state(false);
+  const activeCount = $derived(disciplines.length + reliefs.length + slots.length + (wind ? 1 : 0));
+
   function reset() {
-    update({ q: '', disciplines: [], reliefs: [], slots: [] });
+    update({ q: '', disciplines: [], reliefs: [], slots: [], wind: undefined });
   }
 </script>
 
@@ -154,65 +208,37 @@
         }}
       />
     </div>
-    <div class="groups">
-      <fieldset>
-        <legend>Pratique</legend>
-        {#each ENABLED_DISCIPLINES as d (d)}
-          <label class="chip">
-            <input
-              type="checkbox"
-              value={d}
-              checked={disciplines.includes(d)}
-              onchange={() => update({ disciplines: toggle(disciplines, d) })}
-            />
-            <span>{DISCIPLINE_LABELS[d]}</span>
-          </label>
-        {/each}
-      </fieldset>
-      <fieldset>
-        <legend>Relief</legend>
-        {#each RELIEFS as r (r)}
-          <label class="chip">
-            <input
-              type="checkbox"
-              value={r}
-              checked={reliefs.includes(r)}
-              onchange={() => update({ reliefs: toggle(reliefs, r) })}
-            />
-            <span>{RELIEF_LABELS[r]}</span>
-          </label>
-        {/each}
-      </fieldset>
-      <fieldset>
-        <legend>Convient pour</legend>
-        {#each SLOTS as s (s)}
-          <label class="chip slot slot-{s}">
-            <input
-              type="checkbox"
-              value={s}
-              checked={slots.includes(s)}
-              onchange={() => update({ slots: toggle(slots, s) })}
-            />
-            <span>{SLOT_LABELS[s]}</span>
-          </label>
-        {/each}
-      </fieldset>
-    </div>
+    {#if !adminMobile.current}
+      {@render groupsBlock()}
+    {/if}
     <div class="status" aria-live="polite">
-      <span class="muted">{shown.length} sur {routes.length} parcours</span>
-      {#if filtered}<button type="button" class="reset" onclick={reset}>
+      {#if adminMobile.current}
+        <button type="button" class="filters-btn" onclick={() => (sheetOpen = true)}>
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M4 7h16M7 12h10M10 17h4" />
+          </svg>
+          Filtres{activeCount ? ` · ${activeCount}` : ''}
+        </button>
+      {/if}
+      {#if filtered && !adminMobile.current}<button type="button" class="reset" onclick={reset}>
           Réinitialiser les filtres
         </button>{/if}
-      <button type="button" class="sort-mobile" onclick={() => cycleSort('upcoming')}>
-        À venir <span aria-hidden="true">{sortArrow('upcoming')}</span>
-        <span class="sr-only">
-          {sortKey !== 'upcoming'
-            ? ''
-            : sortDir === 'asc'
-              ? ', tri croissant'
-              : ', tri décroissant'}
-        </span>
-      </button>
+      <label class="sort-mobile">
+        <span class="sr-only">Trier par</span>
+        <select value={sortSelectValue} onchange={(e) => pickSort(e.currentTarget.value)}>
+          {#if sortSelectValue === ''}<option value="" disabled>Tri du tableau</option>{/if}
+          {#each MOBILE_SORTS as k (k)}<option value={k}>{ROUTE_SORT_LABELS[k]}</option>{/each}
+        </select>
+      </label>
     </div>
   </section>
   <!-- Mobile: one card per route instead of the table -->
@@ -415,6 +441,85 @@
   </section>
 {/if}
 
+{#snippet groupsBlock()}
+  <div class="groups">
+    <fieldset>
+      <legend>Pratique</legend>
+      {#each ENABLED_DISCIPLINES as d (d)}
+        <label class="chip">
+          <input
+            type="checkbox"
+            value={d}
+            checked={disciplines.includes(d)}
+            onchange={() => update({ disciplines: toggle(disciplines, d) })}
+          />
+          <span>{DISCIPLINE_LABELS[d]}</span>
+        </label>
+      {/each}
+    </fieldset>
+    <fieldset>
+      <legend>Relief</legend>
+      {#each RELIEFS as r (r)}
+        <label class="chip">
+          <input
+            type="checkbox"
+            value={r}
+            checked={reliefs.includes(r)}
+            onchange={() => update({ reliefs: toggle(reliefs, r) })}
+          />
+          <span>{RELIEF_LABELS[r]}</span>
+        </label>
+      {/each}
+    </fieldset>
+    <fieldset>
+      <legend>Convient pour</legend>
+      {#each SLOTS as s (s)}
+        <label class="chip slot slot-{s}">
+          <input
+            type="checkbox"
+            value={s}
+            checked={slots.includes(s)}
+            onchange={() => update({ slots: toggle(slots, s) })}
+          />
+          <span>{SLOT_LABELS[s]}</span>
+        </label>
+      {/each}
+    </fieldset>
+  </div>
+{/snippet}
+
+{#if adminMobile.current}
+  <BottomSheet open={sheetOpen} title="Filtres" onclose={() => (sheetOpen = false)}>
+    <div class="sheet-groups">
+      {@render groupsBlock()}
+      <div class="wind">
+        <label for="wind">Vent venant de</label>
+        <select
+          id="wind"
+          value={wind ?? ''}
+          onchange={(e) =>
+            update({ wind: (e.currentTarget.value || undefined) as Direction | undefined })}
+        >
+          <option value="">Aucune direction</option>
+          {#each DIRECTIONS as d (d)}<option value={d}>{DIRECTION_LABELS[d]}</option>{/each}
+        </select>
+        <p class="help">
+          Avec le tri « Face au vent », les parcours qui partent face au vent et rentrent vent dans
+          le dos passent en premier.
+        </p>
+      </div>
+    </div>
+    {#snippet footer()}
+      <button type="button" class="btn ghost" onclick={reset} disabled={!filtered}>
+        Réinitialiser
+      </button>
+      <button type="button" class="btn grow" onclick={() => (sheetOpen = false)}>
+        Voir {shown.length} parcours
+      </button>
+    {/snippet}
+  </BottomSheet>
+{/if}
+
 <style>
   .header-actions {
     display: flex;
@@ -456,6 +561,15 @@
     display: inline-flex;
     align-items: center;
     text-decoration: none;
+  }
+  .btn.ghost {
+    background: #fff;
+    color: var(--bleu-profond);
+    border: 1px solid var(--bleu-clair);
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
   .filters {
     display: flex;
@@ -756,21 +870,69 @@
       padding-inline: 12px;
       white-space: nowrap;
     }
-    .sort-mobile {
+    .filters-btn {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      margin-left: auto;
+      gap: 8px;
       min-height: 44px;
-      padding: 0 14px;
-      border-radius: 20px;
-      border: 1px solid var(--bleu-clair);
-      background: #fff;
-      color: inherit;
+      padding: 0 16px;
+      border-radius: 22px;
+      border: 1px solid var(--bleu-profond);
+      background: var(--bleu-profond);
+      color: #fff;
       font: inherit;
-      font-size: 13px;
+      font-size: 14px;
       font-weight: 700;
       cursor: pointer;
+    }
+    /* In the sheet the group names are shown (they are hidden in the inline layout) */
+    .sheet-groups legend {
+      position: static;
+      float: none;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+      display: block;
+      margin-bottom: 8px;
+    }
+    .sheet-groups .groups {
+      gap: 18px;
+    }
+    .grow {
+      flex: 1;
+      justify-content: center;
+    }
+    .wind {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 18px;
+    }
+    .wind label {
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .wind select,
+    .sort-mobile select {
+      height: 44px;
+      box-sizing: border-box;
+      border-radius: 22px;
+      border: 1.5px solid var(--bleu-clair);
+      background: #fff;
+      color: var(--bleu-profond);
+      padding: 0 16px;
+      font: inherit;
+      font-size: 14px;
+    }
+    .help {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.3;
+    }
+    .sort-mobile {
+      display: inline-flex;
+      margin-left: auto;
     }
     .table-card {
       display: none;

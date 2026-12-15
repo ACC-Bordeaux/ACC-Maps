@@ -2,6 +2,8 @@ import {
   DISCIPLINES,
   RELIEFS,
   SLOTS,
+  isDirection,
+  type Direction,
   type Discipline,
   type Relief,
   type Slot,
@@ -15,6 +17,7 @@ export const SORT_KEYS = [
   'upcoming',
   'slots',
   'createdAt',
+  'wind',
 ] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
 
@@ -26,6 +29,8 @@ export interface AdminRouteListState {
   slots: Slot[];
   sortKey: SortKey | null;
   sortDir: 'asc' | 'desc';
+  /** Direction the wind comes FROM: used by the `wind` sort ("Face au vent") */
+  wind: Direction | undefined;
 }
 
 const list = <T extends string>(raw: string | null, allowed: readonly T[]): T[] =>
@@ -42,6 +47,7 @@ export function parseAdminRouteList(p: Pick<URLSearchParams, 'get'>): AdminRoute
     slots: list(p.get('pour'), SLOTS),
     sortKey,
     sortDir: sortKey !== null && p.get('sens') === 'desc' ? 'desc' : 'asc',
+    wind: isDirection(p.get('vent')) ? (p.get('vent') as Direction) : undefined,
   };
 }
 
@@ -52,6 +58,7 @@ export function toAdminRouteListQuery(s: AdminRouteListState): string {
   if (s.disciplines.length) p.set('pratique', s.disciplines.join(','));
   if (s.reliefs.length) p.set('relief', s.reliefs.join(','));
   if (s.slots.length) p.set('pour', s.slots.join(','));
+  if (s.wind) p.set('vent', s.wind);
   if (s.sortKey) {
     p.set('tri', s.sortKey);
     if (s.sortDir === 'desc') p.set('sens', 'desc');
