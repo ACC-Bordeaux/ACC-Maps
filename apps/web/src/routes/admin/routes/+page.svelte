@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from '../../../lib/Loader.svelte';
   import { resolve } from '$app/paths';
   import type { RouteSummary } from '@accmaps/shared';
   import type { Discipline, Relief, Slot } from '@accmaps/shared';
@@ -78,7 +79,7 @@
 {#if error}
   <p class="notice" role="alert">{error}</p>
 {:else if routes === null}
-  <p>Chargement…</p>
+  <Loader label="Chargement des parcours" fill={false} />
 {:else if routes.length === 0}
   <section class="empty">
     <h2>Aucun parcours pour l'instant</h2>

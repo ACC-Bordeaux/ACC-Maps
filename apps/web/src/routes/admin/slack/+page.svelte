@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from '../../../lib/Loader.svelte';
   import { onMount } from 'svelte';
   import {
     DISCIPLINE_LABELS,
@@ -243,7 +244,11 @@
   </header>
 
   {#if loading}
-    <p>Chargement…</p>
+    <Loader
+      label="Chargement du paramétrage"
+      hint="On récupère les canaux et les messages enregistrés."
+      fill={false}
+    />
   {:else if loadError}
     <p class="error box" role="alert">{loadError}</p>
   {:else}

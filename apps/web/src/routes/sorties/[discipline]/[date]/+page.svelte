@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from '../../../../lib/Loader.svelte';
   import { page } from '$app/state';
   import { resolve } from '$app/paths';
   import {
@@ -73,7 +74,7 @@
   <main class="state" role="alert"><p>{error}</p></main>
 {:else if !ride}
   <MemberHeader user={data.user} />
-  <main class="state" role="status"><p>Chargement de la sortie…</p></main>
+  <Loader label="Chargement de la sortie" />
 {:else}
   <div class="hero">
     <MemberHeader user={data.user} />

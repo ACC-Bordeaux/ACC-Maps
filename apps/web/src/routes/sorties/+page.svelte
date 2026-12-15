@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from '../../lib/Loader.svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
@@ -95,7 +96,7 @@
       <button type="button" class="retry" onclick={load}>Réessayer</button>
     </div>
   {:else if !program}
-    <p class="state" role="status">Chargement du programme…</p>
+    <Loader label="Chargement du programme" fill={false} />
   {:else if weeks.length === 0}
     <p class="state">
       {day
