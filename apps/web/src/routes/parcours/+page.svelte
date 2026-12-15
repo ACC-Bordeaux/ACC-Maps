@@ -25,12 +25,16 @@
     activeFilterCount,
     DEFAULT_SORT,
     parseFilters,
+    parseView,
     toQuery,
+    type LibraryView,
   } from '../../lib/library-filters.js';
   import MemberHeader from '../../lib/MemberHeader.svelte';
   import { ApiRequestError } from '../../lib/api.js';
   import { listLibrary } from '../../lib/member-api.js';
+  import LibraryDesktop from '../../lib/LibraryDesktop.svelte';
   import RouteCard from '../../lib/RouteCard.svelte';
+  import { desktop } from '../../lib/viewport.svelte.js';
   let { data } = $props();
 
   const PAGE_STEP = 40;
@@ -53,13 +57,14 @@
 
   const filters = $derived(parseFilters(page.url.searchParams));
   const results = $derived(library ? searchRoutes(library, filters) : []);
+  const view = $derived(parseView(page.url.searchParams));
   const count = $derived(activeFilterCount(filters));
   const showPractice = ENABLED_DISCIPLINES.length > 1;
 
-  function apply(next: RouteFilters) {
+  function apply(next: RouteFilters, nextView: LibraryView = view) {
     shown = PAGE_STEP;
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() + query string
-    void goto(`${resolve('/parcours')}${toQuery(next)}`, {
+    void goto(`${resolve('/parcours')}${toQuery(next, nextView)}`, {
       replace: true,
       reset: false,
     });
@@ -103,121 +108,58 @@
 
 <svelte:head><title>Les parcours du club · ACC Maps</title></svelte:head>
 
-<div class="top">
-  <MemberHeader user={data.user} />
-  <div class="banner">
-    <span class="kicker">BORDEAUX ET SES ALENTOURS</span>
-    <h1>Les parcours du club</h1>
-    <label class="search">
-      <span class="sr-only">Rechercher un parcours</span>
-      <input
-        type="search"
-        placeholder="Nom, n° de parcours…"
-        value={filters.q ?? ''}
-        oninput={(e) => apply({ ...filters, q: e.currentTarget.value })}
-      />
-    </label>
+{#if desktop.current}
+  <LibraryDesktop
+    {filters}
+    {view}
+    {results}
+    loaded={library !== null}
+    {loadError}
+    onapply={apply}
+    onreload={load}
+  />
+{:else}
+  <div class="top">
+    <MemberHeader user={data.user} />
+    <div class="banner">
+      <span class="kicker">BORDEAUX ET SES ALENTOURS</span>
+      <h1>Les parcours du club</h1>
+      <label class="search">
+        <span class="sr-only">Rechercher un parcours</span>
+        <input
+          type="search"
+          placeholder="Nom, n° de parcours…"
+          value={filters.q ?? ''}
+          oninput={(e) => apply({ ...filters, q: e.currentTarget.value })}
+        />
+      </label>
+    </div>
   </div>
-</div>
 
-<main>
-  <div class="chips" role="group" aria-label="Filtres rapides">
-    <button type="button" class="chip on" onclick={openSheet}>
-      <svg
-        viewBox="0 0 24 24"
-        width="20"
-        height="20"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2.2"
-        stroke-linecap="round"
-        aria-hidden="true"
-      >
-        <path d="M4 7h16M7 12h10M10 17h4" />
-      </svg>
-      Filtres{count ? ` · ${count}` : ''}
-    </button>
-    {#if showPractice}
-      <button
-        type="button"
-        class="chip"
-        class:on={!filters.discipline}
-        aria-pressed={!filters.discipline}
-        onclick={() => apply({ ...filters, discipline: undefined })}
-      >
-        Toutes
-      </button>
-      {#each ENABLED_DISCIPLINES as d (d)}
-        <button
-          type="button"
-          class="chip"
-          class:on={filters.discipline === d}
-          aria-pressed={filters.discipline === d}
-          onclick={() => apply({ ...filters, discipline: d })}
+  <main>
+    <div class="chips" role="group" aria-label="Filtres rapides">
+      <button type="button" class="chip on" onclick={openSheet}>
+        <svg
+          viewBox="0 0 24 24"
+          width="20"
+          height="20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          aria-hidden="true"
         >
-          {DISCIPLINE_LABELS[d]}
-        </button>
-      {/each}
-    {/if}
-  </div>
-
-  <div class="bar">
-    <p class="count" aria-live="polite">
-      {#if library}<strong>{results.length} parcours</strong>{#if summary}
-          · {summary}{/if}{/if}
-    </p>
-    <label class="sort">
-      <span class="sr-only">Trier par</span>
-      <select
-        value={filters.sort ?? DEFAULT_SORT}
-        onchange={(e) => apply({ ...filters, sort: e.currentTarget.value as RouteFilters['sort'] })}
-      >
-        {#each ROUTE_SORTS.filter((s) => s !== 'recent') as s (s)}
-          <option value={s}>{ROUTE_SORT_LABELS[s]}</option>
-        {/each}
-      </select>
-    </label>
-  </div>
-
-  {#if loadError}
-    <div class="state" role="alert">
-      <p>{loadError}</p>
-      <button type="button" class="btn" onclick={load}>Réessayer</button>
-    </div>
-  {:else if !library}
-    <Loader label="Chargement des parcours" fill={false} />
-  {:else if results.length === 0}
-    <div class="state">
-      <p><strong>Aucun parcours ne correspond.</strong></p>
-      <button type="button" class="btn ghost" onclick={() => apply({ sort: filters.sort })}>
-        Réinitialiser
+          <path d="M4 7h16M7 12h10M10 17h4" />
+        </svg>
+        Filtres{count ? ` · ${count}` : ''}
       </button>
-    </div>
-  {:else}
-    <ul class="list">
-      {#each results.slice(0, shown) as r (r.id)}
-        <li><RouteCard route={r} /></li>
-      {/each}
-    </ul>
-    {#if results.length > shown}
-      <button type="button" class="btn ghost more" onclick={() => (shown += PAGE_STEP)}>
-        Afficher plus de parcours
-      </button>
-    {/if}
-  {/if}
-</main>
-
-<BottomSheet open={sheetOpen} title="Filtres" onclose={() => (sheetOpen = false)}>
-  {#if showPractice}
-    <fieldset>
-      <legend>Pratique</legend>
-      <div class="row">
+      {#if showPractice}
         <button
           type="button"
           class="chip"
-          class:on={!draft.discipline}
-          aria-pressed={!draft.discipline}
-          onclick={() => (draft.discipline = undefined)}
+          class:on={!filters.discipline}
+          aria-pressed={!filters.discipline}
+          onclick={() => apply({ ...filters, discipline: undefined })}
         >
           Toutes
         </button>
@@ -225,131 +167,210 @@
           <button
             type="button"
             class="chip"
-            class:on={draft.discipline === d}
-            aria-pressed={draft.discipline === d}
-            onclick={() => (draft.discipline = d)}
+            class:on={filters.discipline === d}
+            aria-pressed={filters.discipline === d}
+            onclick={() => apply({ ...filters, discipline: d })}
           >
             {DISCIPLINE_LABELS[d]}
           </button>
         {/each}
-      </div>
-    </fieldset>
-  {/if}
+      {/if}
+    </div>
 
-  <fieldset>
-    <legend>Relief</legend>
-    <div class="row">
-      <button
-        type="button"
-        class="chip"
-        class:on={!draft.relief}
-        aria-pressed={!draft.relief}
-        onclick={() => (draft.relief = undefined)}
-      >
-        Tous
-      </button>
-      {#each ['flat', 'hilly'] as const satisfies readonly Relief[] as r (r)}
+    <div class="bar">
+      <p class="count" aria-live="polite">
+        {#if library}<strong>{results.length} parcours</strong>{#if summary}
+            · {summary}{/if}{/if}
+      </p>
+      <label class="sort">
+        <span class="sr-only">Trier par</span>
+        <select
+          value={filters.sort ?? DEFAULT_SORT}
+          onchange={(e) =>
+            apply({ ...filters, sort: e.currentTarget.value as RouteFilters['sort'] })}
+        >
+          {#each ROUTE_SORTS.filter((s) => s !== 'recent') as s (s)}
+            <option value={s}>{ROUTE_SORT_LABELS[s]}</option>
+          {/each}
+        </select>
+      </label>
+    </div>
+
+    {#if loadError}
+      <div class="state" role="alert">
+        <p>{loadError}</p>
+        <button type="button" class="btn" onclick={load}>Réessayer</button>
+      </div>
+    {:else if !library}
+      <Loader label="Chargement des parcours" fill={false} />
+    {:else if results.length === 0}
+      <div class="state">
+        <p><strong>Aucun parcours ne correspond.</strong></p>
+        <button type="button" class="btn ghost" onclick={() => apply({ sort: filters.sort })}>
+          Réinitialiser
+        </button>
+      </div>
+    {:else}
+      <ul class="list">
+        {#each results.slice(0, shown) as r (r.id)}
+          <li><RouteCard route={r} /></li>
+        {/each}
+      </ul>
+      {#if results.length > shown}
+        <button type="button" class="btn ghost more" onclick={() => (shown += PAGE_STEP)}>
+          Afficher plus de parcours
+        </button>
+      {/if}
+    {/if}
+  </main>
+
+  <BottomSheet open={sheetOpen} title="Filtres" onclose={() => (sheetOpen = false)}>
+    {#if showPractice}
+      <fieldset>
+        <legend>Pratique</legend>
+        <div class="row">
+          <button
+            type="button"
+            class="chip"
+            class:on={!draft.discipline}
+            aria-pressed={!draft.discipline}
+            onclick={() => (draft.discipline = undefined)}
+          >
+            Toutes
+          </button>
+          {#each ENABLED_DISCIPLINES as d (d)}
+            <button
+              type="button"
+              class="chip"
+              class:on={draft.discipline === d}
+              aria-pressed={draft.discipline === d}
+              onclick={() => (draft.discipline = d)}
+            >
+              {DISCIPLINE_LABELS[d]}
+            </button>
+          {/each}
+        </div>
+      </fieldset>
+    {/if}
+
+    <fieldset>
+      <legend>Relief</legend>
+      <div class="row">
         <button
           type="button"
           class="chip"
-          class:on={draft.relief === r}
-          aria-pressed={draft.relief === r}
-          onclick={() => (draft.relief = r)}
+          class:on={!draft.relief}
+          aria-pressed={!draft.relief}
+          onclick={() => (draft.relief = undefined)}
         >
-          {RELIEF_LABELS[r]}
+          Tous
         </button>
-      {/each}
-    </div>
-  </fieldset>
-
-  <fieldset>
-    <legend>Convient pour</legend>
-    <div class="row">
-      {#each SLOTS as s (s)}
-        {@const on = draft.slots?.includes(s) ?? false}
-        <button
-          type="button"
-          class="chip slot slot-{s}"
-          class:slot-on={on}
-          aria-pressed={on}
-          onclick={() => toggleSlot(s)}
-        >
-          {#if on}<span aria-hidden="true">✓ </span>{/if}{SLOT_LABELS[s]}
-        </button>
-      {/each}
-    </div>
-  </fieldset>
-
-  <div class="ranges">
-    <fieldset>
-      <legend>Distance · km</legend>
-      <div class="pair">
-        <input
-          type="number"
-          inputmode="decimal"
-          min="0"
-          placeholder="Min"
-          aria-label="Distance minimale, en km"
-          value={draft.distanceMinKm ?? ''}
-          oninput={(e) => (draft.distanceMinKm = bound(e))}
-        />
-        <input
-          type="number"
-          inputmode="decimal"
-          min="0"
-          placeholder="Max"
-          aria-label="Distance maximale, en km"
-          value={draft.distanceMaxKm ?? ''}
-          oninput={(e) => (draft.distanceMaxKm = bound(e))}
-        />
+        {#each ['flat', 'hilly'] as const satisfies readonly Relief[] as r (r)}
+          <button
+            type="button"
+            class="chip"
+            class:on={draft.relief === r}
+            aria-pressed={draft.relief === r}
+            onclick={() => (draft.relief = r)}
+          >
+            {RELIEF_LABELS[r]}
+          </button>
+        {/each}
       </div>
     </fieldset>
+
     <fieldset>
-      <legend>D+ · m</legend>
-      <div class="pair">
-        <input
-          type="number"
-          inputmode="numeric"
-          min="0"
-          placeholder="Min"
-          aria-label="Dénivelé minimal, en mètres"
-          value={draft.gainMinM ?? ''}
-          oninput={(e) => (draft.gainMinM = bound(e))}
-        />
-        <input
-          type="number"
-          inputmode="numeric"
-          min="0"
-          placeholder="Max"
-          aria-label="Dénivelé maximal, en mètres"
-          value={draft.gainMaxM ?? ''}
-          oninput={(e) => (draft.gainMaxM = bound(e))}
-        />
+      <legend>Convient pour</legend>
+      <div class="row">
+        {#each SLOTS as s (s)}
+          {@const on = draft.slots?.includes(s) ?? false}
+          <button
+            type="button"
+            class="chip slot slot-{s}"
+            class:slot-on={on}
+            aria-pressed={on}
+            onclick={() => toggleSlot(s)}
+          >
+            {#if on}<span aria-hidden="true">✓ </span>{/if}{SLOT_LABELS[s]}
+          </button>
+        {/each}
       </div>
     </fieldset>
-  </div>
 
-  <div class="wind">
-    <label for="wind">Vent venant de</label>
-    <select
-      id="wind"
-      value={draft.wind ?? ''}
-      onchange={(e) => (draft.wind = (e.currentTarget.value || undefined) as Direction | undefined)}
-    >
-      <option value="">Aucune direction</option>
-      {#each DIRECTIONS as d (d)}<option value={d}>{DIRECTION_LABELS[d]}</option>{/each}
-    </select>
-    <p class="help">
-      Avec le tri « Face au vent », les parcours qui partent face au vent et rentrent vent dans le
-      dos passent en premier.
-    </p>
-  </div>
+    <div class="ranges">
+      <fieldset>
+        <legend>Distance · km</legend>
+        <div class="pair">
+          <input
+            type="number"
+            inputmode="decimal"
+            min="0"
+            placeholder="Min"
+            aria-label="Distance minimale, en km"
+            value={draft.distanceMinKm ?? ''}
+            oninput={(e) => (draft.distanceMinKm = bound(e))}
+          />
+          <input
+            type="number"
+            inputmode="decimal"
+            min="0"
+            placeholder="Max"
+            aria-label="Distance maximale, en km"
+            value={draft.distanceMaxKm ?? ''}
+            oninput={(e) => (draft.distanceMaxKm = bound(e))}
+          />
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>D+ · m</legend>
+        <div class="pair">
+          <input
+            type="number"
+            inputmode="numeric"
+            min="0"
+            placeholder="Min"
+            aria-label="Dénivelé minimal, en mètres"
+            value={draft.gainMinM ?? ''}
+            oninput={(e) => (draft.gainMinM = bound(e))}
+          />
+          <input
+            type="number"
+            inputmode="numeric"
+            min="0"
+            placeholder="Max"
+            aria-label="Dénivelé maximal, en mètres"
+            value={draft.gainMaxM ?? ''}
+            oninput={(e) => (draft.gainMaxM = bound(e))}
+          />
+        </div>
+      </fieldset>
+    </div>
 
-  {#snippet footer()}
-    <button type="button" class="btn ghost" onclick={resetDraft}>Réinitialiser</button>
-    <button type="button" class="btn grow" onclick={applyDraft}>Voir {draftCount} parcours</button>
-  {/snippet}
-</BottomSheet>
+    <div class="wind">
+      <label for="wind">Vent venant de</label>
+      <select
+        id="wind"
+        value={draft.wind ?? ''}
+        onchange={(e) =>
+          (draft.wind = (e.currentTarget.value || undefined) as Direction | undefined)}
+      >
+        <option value="">Aucune direction</option>
+        {#each DIRECTIONS as d (d)}<option value={d}>{DIRECTION_LABELS[d]}</option>{/each}
+      </select>
+      <p class="help">
+        Avec le tri « Face au vent », les parcours qui partent face au vent et rentrent vent dans le
+        dos passent en premier.
+      </p>
+    </div>
+
+    {#snippet footer()}
+      <button type="button" class="btn ghost" onclick={resetDraft}>Réinitialiser</button>
+      <button type="button" class="btn grow" onclick={applyDraft}>
+        Voir {draftCount} parcours
+      </button>
+    {/snippet}
+  </BottomSheet>
+{/if}
 
 <style>
   .top {

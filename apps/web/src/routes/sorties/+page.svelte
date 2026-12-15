@@ -16,6 +16,7 @@
   import { getProgram } from '../../lib/member-api.js';
   import { formatShortDay, formatWeek, groupByWeek, mondayOf } from '../../lib/program.js';
   import SlotTag from '../../lib/SlotTag.svelte';
+  import { desktop } from '../../lib/viewport.svelte.js';
   let { data } = $props();
 
   /** Weeks shown at first, and added by each "Voir plus de semaines" */
@@ -69,27 +70,39 @@
 
 <svelte:head><title>Prochaines sorties · ACC Maps</title></svelte:head>
 
-<div class="top">
-  <MemberHeader user={data.user} />
-  <div class="banner">
+{#snippet tabs()}
+  <div class="tabs" role="group" aria-label="Jour de la sortie">
+    {#each DAY_TABS as t (t.label)}
+      <button
+        type="button"
+        class:on={day === t.value}
+        aria-pressed={day === t.value}
+        onclick={() => pick(t.value)}
+      >
+        {t.label}
+      </button>
+    {/each}
+  </div>
+{/snippet}
+
+{#if desktop.current}
+  <header class="desk-head">
     {#if season}<span class="kicker">SAISON {season}</span>{/if}
     <h1>Programme</h1>
-    <div class="tabs" role="group" aria-label="Jour de la sortie">
-      {#each DAY_TABS as t (t.label)}
-        <button
-          type="button"
-          class:on={day === t.value}
-          aria-pressed={day === t.value}
-          onclick={() => pick(t.value)}
-        >
-          {t.label}
-        </button>
-      {/each}
+    {@render tabs()}
+  </header>
+{:else}
+  <div class="top">
+    <MemberHeader user={data.user} />
+    <div class="banner">
+      {#if season}<span class="kicker">SAISON {season}</span>{/if}
+      <h1>Programme</h1>
+      {@render tabs()}
     </div>
   </div>
-</div>
+{/if}
 
-<main>
+<main class:desk={desktop.current}>
   {#if loadError}
     <div class="state" role="alert">
       <p>{loadError}</p>
@@ -263,5 +276,28 @@
     font: inherit;
     font-weight: 700;
     cursor: pointer;
+  }
+  /* Desktop: left-aligned beside the side column */
+  .desk-head {
+    padding: 28px 32px 0;
+    max-width: 860px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .desk-head .kicker {
+    color: var(--bleu-profond);
+  }
+  .desk-head h1 {
+    font-size: 40px;
+  }
+  .desk-head .tabs {
+    background: #fff;
+    max-width: 420px;
+  }
+  main.desk {
+    max-width: 860px;
+    margin: 0;
+    padding: 20px 32px 48px;
   }
 </style>

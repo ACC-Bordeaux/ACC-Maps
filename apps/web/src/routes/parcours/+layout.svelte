@@ -1,6 +1,6 @@
 <script lang="ts">
   import MemberTabsLayout from '../../lib/MemberTabsLayout.svelte';
-  let { children } = $props();
+  let { data, children } = $props();
 </script>
 
-<MemberTabsLayout>{@render children()}</MemberTabsLayout>
+<MemberTabsLayout user={data.user}>{@render children()}</MemberTabsLayout>
