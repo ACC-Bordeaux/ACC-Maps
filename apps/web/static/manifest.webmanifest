@@ -3,7 +3,7 @@
   "short_name": "ACC Maps",
   "description": "Les parcours et les sorties de l'ACC Bordeaux.",
   "lang": "fr",
-  "start_url": "/parcours",
+  "start_url": "/sorties",
   "scope": "/",
   "display": "standalone",
   "background_color": "#04073C",

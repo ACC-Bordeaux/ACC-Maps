@@ -10,6 +10,6 @@ export const load = async ({ url }) => {
     redirect(307, `${resolve('/login')}?redirect=${encodeURIComponent(url.pathname)}`);
   }
   // A member signed in with Slack has no business here: back to the library
-  if (!isStaffRole((data.user as { role?: unknown }).role)) redirect(307, resolve('/parcours'));
+  if (!isStaffRole((data.user as { role?: unknown }).role)) redirect(307, resolve('/sorties'));
   return { user: data.user };
 };
