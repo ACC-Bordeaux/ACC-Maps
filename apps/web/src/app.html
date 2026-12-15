@@ -8,9 +8,124 @@
     <link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png" />
     <link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />
     <meta name="theme-color" content="#04073C" />
+    <style>
+      /* Launch splash: shown from the first byte, removed by routes/+layout.svelte once the session is checked */
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        box-sizing: border-box;
+        background: #04073c;
+        color: #fff;
+        font-family: Arimo, system-ui, sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 0 24px max(40px, env(safe-area-inset-bottom));
+      }
+      #splash .main {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        animation: splash-appear 0.6s ease-out both;
+      }
+      #splash img {
+        height: 112px;
+        width: auto;
+        display: block;
+        object-fit: contain;
+      }
+      #splash .tag {
+        font-weight: 700;
+        font-size: 13px;
+        letter-spacing: 3px;
+        text-transform: uppercase;
+        color: #70b1db;
+      }
+      #splash svg {
+        display: block;
+        margin-top: 28px;
+      }
+      #splash .foot {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+      }
+      #splash .foot b {
+        font-size: 15px;
+      }
+      #splash .foot span {
+        font-size: 12px;
+        letter-spacing: 1.5px;
+        text-transform: uppercase;
+        color: rgba(255, 255, 255, 0.6);
+        text-align: center;
+      }
+      #splash .ride {
+        animation: splash-ride 2.4s linear infinite;
+      }
+      @keyframes splash-ride {
+        from {
+          stroke-dashoffset: 100;
+        }
+        to {
+          stroke-dashoffset: 0;
+        }
+      }
+      @keyframes splash-appear {
+        from {
+          opacity: 0;
+          transform: translateY(6px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #splash .main,
+        #splash .ride {
+          animation: none;
+        }
+      }
+    </style>
     %sveltekit.head%
   </head>
   <body>
+    <div id="splash" role="status" aria-live="polite" aria-label="Chargement des parcours">
+      <div class="main">
+        <img src="%sveltekit.assets%/acc-logo-blanc.png" alt="ACC Bordeaux" />
+        <span class="tag">Parcours</span>
+        <svg viewBox="0 0 320 200" width="200" height="125" aria-hidden="true">
+          <path
+            d="M52 33L73 44L81 49L91 60L96 82L102 96L126 99L134 111L143 127L159 136L174 152L182 171L187 180L204 188L223 180L241 180L259 186L266 170L264 155L271 134L274 127L258 110L247 100L236 83L240 56L232 34L230 17L207 21L185 24L168 22L150 14L132 14L117 15L99 16L81 18L64 19L48 25L46 26Z"
+            fill="none"
+            stroke="rgba(255, 255, 255, 0.14)"
+            stroke-width="4"
+            stroke-linejoin="round"
+          />
+          <path
+            class="ride"
+            d="M52 33L73 44L81 49L91 60L96 82L102 96L126 99L134 111L143 127L159 136L174 152L182 171L187 180L204 188L223 180L241 180L259 186L266 170L264 155L271 134L274 127L258 110L247 100L236 83L240 56L232 34L230 17L207 21L185 24L168 22L150 14L132 14L117 15L99 16L81 18L64 19L48 25L46 26Z"
+            pathLength="100"
+            fill="none"
+            stroke="#70b1db"
+            stroke-width="5"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+            stroke-dasharray="18 82"
+          />
+        </svg>
+      </div>
+      <div class="foot">
+        <b>Chargement des parcours</b>
+        <span>Afterwork Cycling Club · Bordeaux</span>
+      </div>
+    </div>
     <div style="display: contents">%sveltekit.body%</div>
   </body>
 </html>

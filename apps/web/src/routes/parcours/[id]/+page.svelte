@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from '../../../lib/Loader.svelte';
   import { page } from '$app/state';
   import { resolve } from '$app/paths';
   import {
@@ -89,7 +90,7 @@
 {:else if error}
   <main class="state" role="alert"><p>{error}</p></main>
 {:else if !route}
-  <main class="state" role="status"><p>Chargement du parcours…</p></main>
+  <Loader label="Chargement du parcours" />
 {:else}
   <div class="map">
     <TrackMap track={route.track} label="Carte du {route.name}" {cursor} draggable={false} />

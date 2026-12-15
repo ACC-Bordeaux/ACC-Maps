@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from '../../../lib/Loader.svelte';
   import type {
     AutofillPreview,
     Discipline,
@@ -475,7 +476,7 @@
 {#if loadError}
   <p class="notice" role="alert">{loadError}</p>
 {:else if !loaded}
-  <p>Chargement…</p>
+  <Loader label="Chargement de la planification" fill={false} />
 {:else}
   <section class="calendar" aria-label="Calendrier">
     <div class="cols" aria-hidden="true">
