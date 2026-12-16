@@ -17,6 +17,8 @@
 
   $effect(() => {
     map = L.map(el, { scrollWheelZoom: false, dragging: draggable, zoomControl: draggable });
+    // Leaflet's default prefix ("Leaflet" with a Ukrainian flag) is removed; the OSM attribution stays
+    map.attributionControl.setPrefix(false);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
