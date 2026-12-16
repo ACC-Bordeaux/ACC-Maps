@@ -100,34 +100,18 @@
       </button>
       {#if data.club && !data.club.slackLoginEnabled}
         <p class="note">La connexion avec Slack n'est pas encore activée sur ce serveur.</p>
+      {:else}
+        <!-- Slack's consent page (not ours) hides its button below the fold on phones -->
+        <p class="note tip">
+          Sur la page de Slack, <strong>fais défiler jusqu'en bas</strong> et appuie sur
+          <strong>« Accepter et continuer »</strong>.
+        </p>
       {/if}
       <p class="note">
         Réservé aux membres de l'espace Slack
         {#if data.club?.slackDomain}<strong>{data.club.slackDomain}</strong>{:else}du club{/if}.
         Aucun mot de passe à créer.
       </p>
-    </div>
-
-    <div class="from-slack">
-      <svg
-        viewBox="0 0 24 24"
-        width="20"
-        height="20"
-        fill="none"
-        stroke="#fff"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path
-          d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"
-        />
-      </svg>
-      <span>
-        Tu arrives depuis le lien d'une sortie publiée sur Slack ? Tu y seras renvoyé juste après la
-        connexion.
-      </span>
     </div>
 
     <footer>
@@ -249,6 +233,11 @@
   .note {
     font-size: 14px;
   }
+  .tip {
+    padding: 10px 14px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.12);
+  }
   /* Validated error style of the member mock-ups */
   .error {
     padding: 12px 16px;
@@ -258,19 +247,6 @@
     color: var(--erreur);
     font-weight: 700;
     font-size: 15px;
-  }
-  .from-slack {
-    display: flex;
-    gap: 14px;
-    padding: 16px;
-    border-radius: 16px;
-    background: rgba(255, 255, 255, 0.12);
-    font-size: 15px;
-    line-height: 1.3;
-  }
-  .from-slack svg {
-    flex: none;
-    margin-top: 2px;
   }
   footer {
     display: flex;
