@@ -206,6 +206,8 @@
     display: flex;
     flex-direction: column;
     gap: 14px;
+    /* Auto margins split the free space equally: centered between the brand (top) and the footer blocks (bottom) */
+    margin: auto 0;
   }
   .kicker {
     color: var(--bleu-clair);
@@ -265,7 +267,6 @@
     background: rgba(255, 255, 255, 0.12);
     font-size: 15px;
     line-height: 1.3;
-    margin-top: auto;
   }
   .from-slack svg {
     flex: none;
