@@ -44,22 +44,33 @@
 
 <div class="page">
   <main>
+    <!-- Same logo and animated trace as the launch splash (app.html) -->
     <div class="brand">
-      <img src={logo} alt="ACC Bordeaux" height="64" width="120" />
-      <span>MAPS</span>
+      <div class="id">
+        <img src={logo} alt="ACC Bordeaux" />
+        <span class="tag">Parcours</span>
+      </div>
+      <svg viewBox="0 0 320 200" width="120" height="75" aria-hidden="true">
+        <path
+          d="M52 33L73 44L81 49L91 60L96 82L102 96L126 99L134 111L143 127L159 136L174 152L182 171L187 180L204 188L223 180L241 180L259 186L266 170L264 155L271 134L274 127L258 110L247 100L236 83L240 56L232 34L230 17L207 21L185 24L168 22L150 14L132 14L117 15L99 16L81 18L64 19L48 25L46 26Z"
+          fill="none"
+          stroke="rgba(255, 255, 255, 0.14)"
+          stroke-width="4"
+          stroke-linejoin="round"
+        />
+        <path
+          class="ride"
+          d="M52 33L73 44L81 49L91 60L96 82L102 96L126 99L134 111L143 127L159 136L174 152L182 171L187 180L204 188L223 180L241 180L259 186L266 170L264 155L271 134L274 127L258 110L247 100L236 83L240 56L232 34L230 17L207 21L185 24L168 22L150 14L132 14L117 15L99 16L81 18L64 19L48 25L46 26Z"
+          pathLength="100"
+          fill="none"
+          stroke="#70B1DB"
+          stroke-width="5"
+          stroke-linejoin="round"
+          stroke-linecap="round"
+          stroke-dasharray="18 82"
+        />
+      </svg>
     </div>
-
-    <svg class="deco" viewBox="0 0 320 200" width="230" height="144" aria-hidden="true">
-      <path
-        d="M47 29L62 41L71 41L77 44L82 48L87 42L95 43L106 39L116 43L127 38L127 25L132 12L138 12L153 21L163 22L176 23L190 18L208 14L222 12L238 19L248 24L247 37L243 50L254 55L254 64L249 81L237 96L230 104L237 115L247 118L254 119L265 135L272 142L272 158L273 172L271 186L262 188L249 185L235 180L224 181L207 183L196 183L195 173L186 170L174 168L166 159L164 150L157 137L158 126L167 121L175 118L185 107L194 101L204 96L200 92L184 87L171 87L161 85L155 87L153 78L165 69L147 68L138 65L126 62L112 59L98 58L86 62L80 50L73 43L67 38L54 34L47 29"
-        fill="none"
-        stroke="#70B1DB"
-        stroke-width="5"
-        stroke-linejoin="round"
-        stroke-linecap="round"
-      />
-      <circle cx="47" cy="29" r="9" fill="#04073C" stroke="#fff" stroke-width="4" />
-    </svg>
 
     <div class="copy">
       <span class="kicker">ESPACE ADHÉRENTS</span>
@@ -124,7 +135,7 @@
       <a href={data.club?.websiteUrl ?? 'https://acc-bordeaux.fr/'}>
         Pas encore membre ? Découvrir le club
       </a>
-      <a class="staff" href={resolve('/login')}>Équipe d'administration</a>
+      <a class="staff" href={resolve('/login')}>Connexion hors Slack</a>
     </footer>
   </main>
 </div>
@@ -144,23 +155,52 @@
     max-width: 560px;
     margin: 0 auto;
   }
+  /* Logo and trace side by side, centered, to stay under a quarter of the screen height */
   .brand {
     display: flex;
+    flex-direction: row;
     align-items: center;
-    gap: 18px;
+    justify-content: center;
+    gap: 24px;
+    padding-top: 8px;
+  }
+  .brand .id {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
   }
   .brand img {
     height: 64px;
     width: auto;
     object-fit: contain;
   }
-  .brand span {
+  .brand .tag {
     font-weight: 700;
-    font-size: 13px;
-    letter-spacing: 1.5px;
+    font-size: 12px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--bleu-clair);
   }
-  .deco {
-    align-self: flex-start;
+  .brand svg {
+    display: block;
+    flex: none;
+  }
+  .ride {
+    animation: ride 2.4s linear infinite;
+  }
+  @keyframes ride {
+    from {
+      stroke-dashoffset: 100;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ride {
+      animation: none;
+    }
   }
   .copy {
     display: flex;

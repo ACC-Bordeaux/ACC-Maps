@@ -48,6 +48,7 @@
     height: 280px;
     border-radius: 16px;
     overflow: hidden;
+    isolation: isolate; /* keeps Leaflet's z-indexes (up to 1000) below the fixed bars */
     background: var(--bleu-clair);
   }
   .small {

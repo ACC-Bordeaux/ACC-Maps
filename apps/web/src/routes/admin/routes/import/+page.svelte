@@ -744,7 +744,7 @@
       display: flex;
       flex-direction: column;
       align-items: stretch;
-      padding: 4px 12px 0;
+      padding: 4px 12px 12px;
       gap: 12px;
     }
     .fields input:not([type='checkbox']),
@@ -773,7 +773,8 @@
       padding: 0 10px;
     }
     .items {
-      margin-bottom: 32px;
+      /* Room so the last parcours is not hidden behind the floating save bar */
+      margin-bottom: 110px;
     }
     .preview {
       padding: 0 12px;
@@ -806,13 +807,14 @@
       position: fixed;
       left: 0;
       right: 0;
-      bottom: 0;
+      /* Float just above the admin tab bar (fixed at the bottom, ~64 px tall) */
+      bottom: calc(64px + env(safe-area-inset-bottom, 0px));
       z-index: 16;
       flex-direction: column;
       align-items: stretch;
       justify-content: flex-start;
       gap: 6px;
-      padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+      padding: 10px 16px;
       background: #fff;
       border-top: 1px solid var(--bleu-clair);
     }

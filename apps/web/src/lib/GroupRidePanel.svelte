@@ -8,7 +8,7 @@
     RouteSummary,
     Slot,
   } from '@accmaps/shared';
-  import { GROUP_RIDE_SLOTS, SLOT_LENGTH_LABELS } from '@accmaps/shared';
+  import { GROUP_RIDE_SLOTS, SLOT_LABELS, SLOT_LENGTH_LABELS } from '@accmaps/shared';
   import { DISCIPLINE_LABELS } from '@accmaps/shared';
   import { formatKm, formatMeters } from './format.js';
   import { formatLongDate, planningQuery, today } from './planning.js';
@@ -46,15 +46,6 @@
     onassign: (slot: Slot, routeId: number) => Promise<boolean>;
     onclear: (slot: Slot) => void;
   } = $props();
-
-  /** Distance range the club suggests for each slot (same thresholds as the suggested slots on a new route). */
-  const SLOT_RANGE_LABELS: Record<Slot, string> = {
-    wed_short: 'moins de 50 km',
-    wed_long: '50–69 km',
-    sat: '60–79 km',
-    sun_short: '70–89 km',
-    sun_long: '90–130 km',
-  };
 
   let dialog = $state<HTMLDialogElement | null>(null);
   let picking = $state<Slot | null>(null);
@@ -325,7 +316,7 @@
             aria-pressed={fit}
             onclick={() => (fit = true)}
           >
-            Adaptés · {SLOT_RANGE_LABELS[picking]}
+            Adaptés · {SLOT_LABELS[picking]}
           </button>
           <button
             type="button"
