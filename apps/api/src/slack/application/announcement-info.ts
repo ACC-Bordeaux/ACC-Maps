@@ -1,10 +1,7 @@
 import type { Discipline, IsoDate, PublicGroupRide } from '@accmaps/shared';
-import type { GroupRideDay } from '@accmaps/shared';
+import { GROUP_RIDE_DAY_WEEKDAY, GROUP_RIDE_DAYS } from '@accmaps/shared';
 import type { SlackDeliveryLog, SlackSettingsRepository } from './ports.js';
 import { sendMoment } from '../domain/schedule.js';
-
-/** `Date#getUTCDay()` (0 = Sunday) of the three ride days. */
-const DAY_OF_WEEK: Partial<Record<number, GroupRideDay>> = { 3: 'wed', 6: 'sat', 0: 'sun' };
 
 /**
  * What members see of a ride's Slack announcement (channel and moment), read from the settings and the
@@ -15,7 +12,8 @@ export function createAnnouncementInfo(deps: {
   deliveries: SlackDeliveryLog;
 }) {
   return (discipline: Discipline, date: IsoDate): PublicGroupRide['announcement'] => {
-    const day = DAY_OF_WEEK[new Date(`${date}T00:00:00Z`).getUTCDay()];
+    const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+    const day = GROUP_RIDE_DAYS.find((d) => GROUP_RIDE_DAY_WEEKDAY[d] === weekday);
     if (!day) return null; // not a ride day
     const s = deps.settings.list().find((x) => x.discipline === discipline && x.day === day);
     if (!s) return null;

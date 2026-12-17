@@ -4,6 +4,8 @@ import {
   type Discipline,
   DISCIPLINES,
   GROUP_RIDE_DAYS,
+  GROUP_RIDE_DAY_WEEKDAY,
+  isSingleRideSlot,
   type GroupRide,
   type GroupRideDay,
   type IsoDate,
@@ -24,7 +26,12 @@ import {
   SlackNotConfiguredError,
 } from '../domain/errors.js';
 import { rideGpxFileName } from '../../group-rides/domain/group-ride.js';
-import { missingVariables, renderMessage, type MessageContext } from '../domain/message.js';
+import {
+  missingVariables,
+  renderMessage,
+  type MessageContext,
+  type MessageRoute,
+} from '../domain/message.js';
 import { addDays, clubMoment, dateOf, sendMoment } from '../domain/schedule.js';
 import type {
   AttachmentRequest,
@@ -41,27 +48,34 @@ const MAX_TEMPLATE_LENGTH = 2000;
 const PREVIEW_LOOKAHEAD_DAYS = 120;
 
 /** Defaults shown until a setting is saved: the day before, in the evening (Sunday: at noon). */
-const DEFAULT_TIME: Record<GroupRideDay, string> = { wed: '18:00', sat: '18:00', sun: '12:00' };
+const DEFAULT_TIME: Record<GroupRideDay, string> = {
+  mon: '18:00',
+  wed: '18:00',
+  sat: '18:00',
+  sun: '12:00',
+};
 
 /** Made-up routes for a preview when nothing is scheduled yet. */
 const EXAMPLE = {
   short: { name: 'Parcours exemple court', distanceM: 45_300, elevationGainM: 241 },
   long: { name: 'Parcours exemple long', distanceM: 99_900, elevationGainM: 1004 },
 };
-const EXAMPLE_SATURDAY = {
-  single: { name: 'Parcours exemple', distanceM: 70_200, elevationGainM: 520 },
+/** Monday and Saturday have a single ride. */
+const EXAMPLE_SINGLE: Record<'mon' | 'sat', { single: MessageRoute }> = {
+  mon: { single: { name: 'Parcours exemple', distanceM: 50_100, elevationGainM: 310 } },
+  sat: { single: { name: 'Parcours exemple', distanceM: 70_200, elevationGainM: 520 } },
 };
 
 /** `link` of a group ride: a page of the app, built from its public URL. */
 export const rideLink = (publicUrl: string, discipline: Discipline, date: IsoDate) =>
   `${publicUrl.replace(/\/$/, '')}/sorties/${discipline}/${date}`;
 
-/** The message of a group ride: short route first-slot, long route second (Saturday: the single route). */
+/** The message of a group ride: short route first-slot, long route second (Monday and Saturday: the single route). */
 export function messageContextFor(ride: GroupRide, link: string): MessageContext {
   const [short, long] = ['short', 'long'].map(
     (kind) => ride.routes.find((r) => r.slot.endsWith(`_${kind}`))?.route,
   );
-  const single = ride.routes.find((r) => r.slot === 'sat')?.route;
+  const single = ride.routes.find((r) => isSingleRideSlot(r.slot))?.route;
   return { date: ride.date, short, long, single, link };
 }
 
@@ -156,13 +170,13 @@ export function createSlackService(deps: {
       };
     }
     // Next date that falls on that day of the week
-    const weekday = { wed: 3, sat: 6, sun: 0 }[day];
+    const weekday = GROUP_RIDE_DAY_WEEKDAY[day];
     let date = today;
     while (new Date(`${date}T00:00:00Z`).getUTCDay() !== weekday) date = addDays(date, 1);
     return {
       ctx: {
         date,
-        ...(day === 'sat' ? EXAMPLE_SATURDAY : EXAMPLE),
+        ...(day === 'mon' || day === 'sat' ? EXAMPLE_SINGLE[day] : EXAMPLE),
         link: rideLink(publicUrl, discipline, date),
       },
       example: true,

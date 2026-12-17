@@ -1,4 +1,11 @@
-import { SLOT_GROUP_RIDE_DAY, type IsoDate, type GroupRideDay, type Slot } from '@accmaps/shared';
+import {
+  GROUP_RIDE_DAY_WEEKDAY,
+  SLOT_GROUP_RIDE_DAY,
+  isSingleRideSlot,
+  type IsoDate,
+  type GroupRideDay,
+  type Slot,
+} from '@accmaps/shared';
 import { InvalidGroupRideError } from './errors.js';
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -33,10 +40,10 @@ export const daysBetween = (a: IsoDate, b: IsoDate) =>
 export const addDays = (date: IsoDate, n: number): IsoDate =>
   new Date(mustParse(date) + n * DAY_MS).toISOString().slice(0, 10);
 
-/** Day of the week (0 = Sunday) that each group ride day runs on. */
-const DAY_WEEKDAY: Record<GroupRideDay, number> = { wed: 3, sat: 6, sun: 0 };
+const DAY_WEEKDAY = GROUP_RIDE_DAY_WEEKDAY;
 
 const WRONG_DAY: Record<GroupRideDay, string> = {
+  mon: 'Les sorties du lundi ont lieu un lundi.',
   wed: 'Les sorties du mercredi ont lieu un mercredi.',
   sat: 'Les sorties du samedi ont lieu un samedi.',
   sun: 'Les sorties du dimanche ont lieu un dimanche.',
@@ -52,16 +59,16 @@ export function groupRideDayFor(date: IsoDate, slot: Slot): GroupRideDay {
 
 /**
  * File name of the GPX of a group ride slot, `ACC_05122026_long.gpx` (date as DDMMYYYY, then the length;
- * Saturday has a single ride, so no length: `ACC_05122026.gpx`): short and easy to read on a bike
+ * Monday and Saturday have a single ride, so no length: `ACC_05122026.gpx`): short and easy to read on a bike
  * computer. Used by the Slack announcement and the member download.
  */
 export function rideGpxFileName(date: IsoDate, slot: Slot): string {
   const [year = '', month = '', day = ''] = date.split('-');
-  const length = slot === 'sat' ? '' : slot.endsWith('_short') ? '_court' : '_long';
+  const length = isSingleRideSlot(slot) ? '' : slot.endsWith('_short') ? '_court' : '_long';
   return `ACC_${day}${month}${year}${length}.gpx`;
 }
 
-/** Group ride day held on `date`, undefined when it is not a Wednesday, Saturday or Sunday. */
+/** Group ride day held on `date`, undefined when it is not a Monday, Wednesday, Saturday or Sunday. */
 export function groupRideDayOf(date: IsoDate): GroupRideDay | undefined {
   const weekday = new Date(mustParse(date)).getUTCDay();
   return (Object.keys(DAY_WEEKDAY) as GroupRideDay[]).find((d) => DAY_WEEKDAY[d] === weekday);

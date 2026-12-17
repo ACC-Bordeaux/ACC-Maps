@@ -28,7 +28,7 @@ export interface MessageContext {
   date: string;
   short?: MessageRoute;
   long?: MessageRoute;
-  /** The single ride of a Saturday */
+  /** The single ride of a Monday or Saturday */
   single?: MessageRoute;
   link: string;
 }

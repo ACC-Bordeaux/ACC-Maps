@@ -13,12 +13,13 @@ export const DISCIPLINE_LABELS: Record<Discipline, string> = {
 };
 
 /**
- * Ride slots a route can suit: Wednesday and Sunday have a short and a long ride, Saturday has a
- * single ride (about 70 km, 60 to 79 km).
+ * Ride slots a route can suit: Wednesday and Sunday have a short and a long ride, Monday and Saturday
+ * a single ride (Monday about 50 km, 40 to 59 km; Saturday about 70 km, 60 to 79 km).
  */
-export const SLOTS = ['wed_short', 'wed_long', 'sat', 'sun_short', 'sun_long'] as const;
+export const SLOTS = ['mon', 'wed_short', 'wed_long', 'sat', 'sun_short', 'sun_long'] as const;
 export type Slot = (typeof SLOTS)[number];
 export const SLOT_LABELS: Record<Slot, string> = {
+  mon: 'Lundi',
   wed_short: 'Mer. courte',
   wed_long: 'Mer. longue',
   sat: 'Samedi',
@@ -28,6 +29,7 @@ export const SLOT_LABELS: Record<Slot, string> = {
 
 /** Short tag of a slot inside its day (the day is already known from the column or the title). */
 export const SLOT_LENGTH_LABELS: Record<Slot, string> = {
+  mon: 'Unique',
   wed_short: 'Court',
   wed_long: 'Long',
   sat: 'Unique',

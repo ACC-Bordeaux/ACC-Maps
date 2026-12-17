@@ -58,7 +58,7 @@ export const formatShortDay = (date: IsoDate): string => {
   return `${label.endsWith('.') ? label : `${label}.`} ${dayNumber(date)}`;
 };
 
-const DAY_OFFSETS: Record<GroupRideDay, number> = { wed: 2, sat: 5, sun: 6 };
+const DAY_OFFSETS: Record<GroupRideDay, number> = { mon: 0, wed: 2, sat: 5, sun: 6 };
 
 /** The date of a ride day within the week starting on `monday`. */
 export const dateOfDay = (monday: IsoDate, day: GroupRideDay): IsoDate =>

@@ -82,6 +82,7 @@
       return {
         monday,
         cells: [
+          { day: 'mon' as const, date: monday },
           { day: 'wed' as const, date: addDays(monday, 2) },
           { day: 'sat' as const, date: addDays(monday, 5) },
           { day: 'sun' as const, date: addDays(monday, 6) },
@@ -480,7 +481,9 @@
 {:else}
   <section class="calendar" aria-label="Calendrier">
     <div class="cols" aria-hidden="true">
-      <span>Semaine</span><span>Mercredi</span><span>Samedi</span><span>Dimanche</span>
+      <span>Semaine</span><span>Lundi</span><span>Mercredi</span><span>Samedi</span><span>
+        Dimanche
+      </span>
     </div>
     {#each weeks as w (w.monday)}
       <div class="week">
@@ -718,7 +721,7 @@
   .cols,
   .week {
     display: grid;
-    grid-template-columns: 160px repeat(3, minmax(0, 1fr));
+    grid-template-columns: 130px repeat(4, minmax(0, 1fr));
     align-items: stretch;
   }
   .cols span {

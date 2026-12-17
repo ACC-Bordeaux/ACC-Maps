@@ -1,4 +1,9 @@
-import type { Discipline, GroupRideDay, IsoDate } from '@accmaps/shared';
+import {
+  GROUP_RIDE_DAY_WEEKDAY,
+  type Discipline,
+  type GroupRideDay,
+  type IsoDate,
+} from '@accmaps/shared';
 import type { Db } from '../../db.js';
 import type {
   SlackDeliveryLog,
@@ -68,7 +73,7 @@ export class SqliteSlackSettingsRepository implements SlackSettingsRepository {
           `DELETE FROM slack_deliveries
            WHERE discipline = ? AND date >= date(?, '-1 day') AND strftime('%w', date) = ?`,
         )
-        .run(s.discipline, updatedAt.slice(0, 10), String({ wed: 3, sat: 6, sun: 0 }[s.day]));
+        .run(s.discipline, updatedAt.slice(0, 10), String(GROUP_RIDE_DAY_WEEKDAY[s.day]));
     })();
     return { ...s, updatedAt };
   }

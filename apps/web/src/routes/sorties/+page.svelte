@@ -32,6 +32,7 @@
 
   const DAY_TABS: { value: GroupRideDay | undefined; label: string }[] = [
     { value: undefined, label: 'Tous' },
+    { value: 'mon', label: 'Lun.' },
     { value: 'wed', label: 'Mer.' },
     { value: 'sat', label: 'Sam.' },
     { value: 'sun', label: 'Dim.' },
@@ -67,7 +68,13 @@
 
   /** The label of a slot inside a week card, where the day is already named */
   const slotWord = (slot: keyof typeof SLOT_LABELS) =>
-    slot === 'sat' ? 'Samedi' : slot.endsWith('_short') ? 'Courte' : 'Longue';
+    slot === 'mon'
+      ? 'Lundi'
+      : slot === 'sat'
+        ? 'Samedi'
+        : slot.endsWith('_short')
+          ? 'Courte'
+          : 'Longue';
   /** The days of a week card, in order. Future weeks also list the days that have no route yet. */
   function cardDays(week: (typeof weeks)[number]) {
     const future = week.monday > thisMonday;

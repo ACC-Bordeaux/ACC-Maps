@@ -22,8 +22,10 @@ describe('GPX computations', () => {
   });
 
   it('suggested slots from distance', () => {
-    expect(suggestSlots(47_000)).toEqual(['wed_short']);
-    expect(suggestSlots(55_000)).toEqual(['wed_long']);
+    expect(suggestSlots(35_000)).toEqual(['wed_short']);
+    expect(suggestSlots(47_000)).toEqual(['mon', 'wed_short']); // the single Monday ride: about 50 km
+    expect(suggestSlots(55_000)).toEqual(['mon', 'wed_long']);
+    expect(suggestSlots(59_900)).toEqual(['mon', 'wed_long']);
     expect(suggestSlots(65_000)).toEqual(['wed_long', 'sat']);
     expect(suggestSlots(72_000)).toEqual(['sat', 'sun_short']);
     expect(suggestSlots(81_500)).toEqual(['sun_short']);

@@ -4,6 +4,8 @@
   import {
     DISCIPLINE_LABELS,
     GROUP_RIDE_DAYS,
+    GROUP_RIDE_DAY_WEEKDAY,
+    GROUP_RIDE_SLOTS,
     GROUP_RIDE_DAY_LABELS,
     SLACK_MAX_SEND_OFFSET_DAYS,
     slackTemplateVariables,
@@ -36,8 +38,6 @@
   }
 
   const WEEKDAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-  /** Weekday (0 = Sunday) of each group ride day. */
-  const DAY_WEEKDAY: Record<GroupRideDay, number> = { wed: 3, sat: 6, sun: 0 };
   const OFFSET_LABELS = [
     'Jour J · le jour même',
     'J-1 · la veille',
@@ -89,7 +89,9 @@
   const hm = (t: string) => t.replace(':', 'h');
   function whenOf(g: GroupRideDay, offset: number, time: string) {
     const d =
-      offset === 0 ? 'Le jour même' : capitalize(WEEKDAYS[(DAY_WEEKDAY[g] - offset + 7) % 7]!);
+      offset === 0
+        ? 'Le jour même'
+        : capitalize(WEEKDAYS[(GROUP_RIDE_DAY_WEEKDAY[g] - offset + 7) % 7]!);
     return `${d} à ${hm(time)}`;
   }
   const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -299,7 +301,7 @@
             tried = false;
           }}
         >
-          <span class="tag slot slot-{g === 'sat' ? 'sat' : `${g}_long`}">
+          <span class="tag slot slot-{GROUP_RIDE_SLOTS[g].at(-1)}">
             {GROUP_RIDE_DAY_LABELS[g]}
           </span>
           <span class="chan">{s?.channel ? `#${s.channel.name}` : 'Aucun canal'}</span>

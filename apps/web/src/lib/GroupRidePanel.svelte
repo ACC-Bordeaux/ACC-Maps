@@ -8,7 +8,12 @@
     RouteSummary,
     Slot,
   } from '@accmaps/shared';
-  import { GROUP_RIDE_SLOTS, SLOT_LABELS, SLOT_LENGTH_LABELS } from '@accmaps/shared';
+  import {
+    GROUP_RIDE_SLOTS,
+    isSingleRideSlot,
+    SLOT_LABELS,
+    SLOT_LENGTH_LABELS,
+  } from '@accmaps/shared';
   import { DISCIPLINE_LABELS } from '@accmaps/shared';
   import { formatKm, formatMeters } from './format.js';
   import { formatLongDate, planningQuery, today } from './planning.js';
@@ -239,7 +244,7 @@
                 <span class="tag slot slot-{slot} m-tag">{SLOT_LENGTH_LABELS[slot]}</span>
                 <span class="d-only">+ Ajouter un parcours</span>
                 <span class="m-label">
-                  {slot === 'sat'
+                  {isSingleRideSlot(slot)
                     ? 'Choisir le parcours'
                     : `Choisir un parcours ${slot.endsWith('_short') ? 'court' : 'long'}`}
                 </span>

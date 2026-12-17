@@ -93,6 +93,9 @@ describe('message', () => {
     expect(missingVariables('Sortie du {jour} {date} {lien}', 'sat')).toEqual(['{parcours}']);
     expect(missingVariables(TEMPLATE, 'sat')).toEqual(['{parcours}']);
     expect(missingVariables('{jour} {date} {parcours} {lien}', 'sat')).toEqual([]);
+    // Monday has a single ride too
+    expect(missingVariables(TEMPLATE, 'mon')).toEqual(['{parcours}']);
+    expect(missingVariables('{jour} {date} {parcours} {lien}', 'mon')).toEqual([]);
   });
 });
 
@@ -318,9 +321,9 @@ describe('Slack service', () => {
     return { service, posts, mem };
   };
 
-  it('lists nine settings with the defaults until saved', () => {
+  it('lists twelve settings with the defaults until saved', () => {
     const list = setup().service.listSettings();
-    expect(list).toHaveLength(9);
+    expect(list).toHaveLength(12);
     expect(list.find((s) => s.discipline === 'road' && s.day === 'sun')).toMatchObject({
       channel: null,
       sendOffsetDays: 1,
@@ -446,7 +449,7 @@ describe('Slack endpoints', () => {
     const channels = await call('/api/admin/slack/channels');
     expect(channels.statusCode).toBe(503);
     expect(channels.json().code).toBe('slack_not_configured');
-    expect((await call('/api/admin/slack/settings')).json().settings).toHaveLength(9);
+    expect((await call('/api/admin/slack/settings')).json().settings).toHaveLength(12);
   });
 
   it('searches channels, saves and clears settings, previews and sends a test', async () => {

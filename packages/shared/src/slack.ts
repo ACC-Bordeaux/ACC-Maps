@@ -1,15 +1,15 @@
 import type { Discipline } from './route.js';
-import type { GroupRideDay, IsoDate } from './group-ride.js';
+import { isSingleRideDay, type GroupRideDay, type IsoDate } from './group-ride.js';
 
 /**
  * Contract for the Slack integration: where and when the group rides are announced.
- * One configuration per discipline and per day (road/gravel/mtb × wed/sat/sun).
+ * One configuration per discipline and per day (road/gravel/mtb × mon/wed/sat/sun).
  */
 
 /**
  * Placeholders of the message template. They are part of the text the admin edits (French, as on the
  * settings screen), so they stay French; every one of the day's variables is mandatory in a saved
- * template. Saturday has a single ride (`{parcours}`), Wednesday and Sunday a short and a long one.
+ * template. Monday and Saturday have a single ride (`{parcours}`), Wednesday and Sunday a short and a long one.
  */
 export const SLACK_TEMPLATE_VARIABLES = [
   '{jour}',
@@ -24,12 +24,12 @@ export type SlackTemplateVariable = (typeof SLACK_TEMPLATE_VARIABLES)[number];
 /** The variables a template of this day must contain (and the ones offered by the "Insérer" buttons). */
 export function slackTemplateVariables(day: GroupRideDay): readonly SlackTemplateVariable[] {
   return SLACK_TEMPLATE_VARIABLES.filter((v) =>
-    day === 'sat' ? v !== '{parcours_court}' && v !== '{parcours_long}' : v !== '{parcours}',
+    isSingleRideDay(day) ? v !== '{parcours_court}' && v !== '{parcours_long}' : v !== '{parcours}',
   );
 }
 
 export function slackDefaultTemplate(day: GroupRideDay): string {
-  return day === 'sat'
+  return isSingleRideDay(day)
     ? 'Sortie du {jour} {date}\nParcours : {parcours}\nDétails et fichier GPX : {lien}'
     : 'Sortie du {jour} {date}\nCourte : {parcours_court}\nLongue : {parcours_long}\nDétails et fichiers GPX : {lien}';
 }
