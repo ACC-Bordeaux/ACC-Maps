@@ -163,6 +163,7 @@ export function classifyRelief(distanceM: number, gainM: number): Relief {
 export function suggestSlots(distanceM: number): Slot[] {
   const km = distanceM / 1000;
   const slots: Slot[] = [];
+  if (km >= 40 && km < 60) slots.push('mon'); // the single Monday ride: about 50 km
   if (km < 50) slots.push('wed_short');
   else if (km < 70) slots.push('wed_long');
   if (km >= 60 && km < 80) slots.push('sat'); // the single Saturday ride: about 70 km

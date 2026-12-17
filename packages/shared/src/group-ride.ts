@@ -1,14 +1,15 @@
 import type { Discipline, RouteSummary, Slot } from './route.js';
 
 /**
- * Contract for the season planning. A "group ride" is a club ride day of one discipline: Wednesday,
- * Saturday or Sunday. It carries up to two routes (one per length, short / long) on Wednesday and Sunday,
- * a single one on Saturday, identified by the route library's slots. Each discipline (road, gravel, mtb) has its own calendar.
+ * Contract for the season planning. A "group ride" is a club ride day of one discipline: Monday,
+ * Wednesday, Saturday or Sunday. It carries up to two routes (one per length, short / long) on Wednesday
+ * and Sunday, a single one on Monday and Saturday, identified by the route library's slots. Each discipline (road, gravel, mtb) has its own calendar.
  */
 
-export const GROUP_RIDE_DAYS = ['wed', 'sat', 'sun'] as const;
+export const GROUP_RIDE_DAYS = ['mon', 'wed', 'sat', 'sun'] as const;
 export type GroupRideDay = (typeof GROUP_RIDE_DAYS)[number];
 export const GROUP_RIDE_DAY_LABELS: Record<GroupRideDay, string> = {
+  mon: 'Lundi',
   wed: 'Mercredi',
   sat: 'Samedi',
   sun: 'Dimanche',
@@ -16,6 +17,7 @@ export const GROUP_RIDE_DAY_LABELS: Record<GroupRideDay, string> = {
 
 /** Which day a slot belongs to. */
 export const SLOT_GROUP_RIDE_DAY: Record<Slot, GroupRideDay> = {
+  mon: 'mon',
   wed_short: 'wed',
   wed_long: 'wed',
   sat: 'sat',
@@ -23,12 +25,27 @@ export const SLOT_GROUP_RIDE_DAY: Record<Slot, GroupRideDay> = {
   sun_long: 'sun',
 };
 
-/** The slots of each day: short then long, except Saturday which has a single ride. */
+/** The slots of each day: short then long, except Monday and Saturday which have a single ride. */
 export const GROUP_RIDE_SLOTS: Record<GroupRideDay, readonly Slot[]> = {
+  mon: ['mon'],
   wed: ['wed_short', 'wed_long'],
   sat: ['sat'],
   sun: ['sun_short', 'sun_long'],
 };
+
+/** Day of the week (`Date#getUTCDay()`, 0 = Sunday) of each group ride day. */
+export const GROUP_RIDE_DAY_WEEKDAY: Record<GroupRideDay, number> = {
+  mon: 1,
+  wed: 3,
+  sat: 6,
+  sun: 0,
+};
+
+/** True for the days with a single ride (Monday, Saturday): no short / long distinction. */
+export const isSingleRideDay = (day: GroupRideDay): boolean => GROUP_RIDE_SLOTS[day].length === 1;
+
+/** True for the slots of a single-ride day. */
+export const isSingleRideSlot = (slot: Slot): boolean => isSingleRideDay(SLOT_GROUP_RIDE_DAY[slot]);
 
 /** Calendar date, `YYYY-MM-DD` (no time zone: a ride day is a day, not an instant). */
 export type IsoDate = string;
@@ -54,7 +71,7 @@ export interface GroupRide {
   discipline: Discipline;
   date: IsoDate;
   day: GroupRideDay;
-  /** Zero to two routes (one on Saturday), short first. */
+  /** Zero to two routes (one on Monday and Saturday), short first. */
   routes: GroupRideRoute[];
 }
 

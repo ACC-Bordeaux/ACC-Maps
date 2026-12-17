@@ -6,6 +6,7 @@
     DISCIPLINES,
     DISCIPLINE_LABELS,
     GROUP_RIDE_DAY_LABELS,
+    isSingleRideSlot,
     RELIEF_LABELS,
     type LatLon,
     type PublicGroupRide,
@@ -139,7 +140,7 @@
       {#each ride.routes as { slot, route, track, profile, gpxUrl } (slot)}
         <article
           class="ride-card"
-          aria-label="{route.name}, {slot === 'sat'
+          aria-label="{route.name}, {isSingleRideSlot(slot)
             ? 'parcours du jour'
             : slot.endsWith('_short')
               ? 'courte'
@@ -155,7 +156,11 @@
             <span class="slot-wrap">
               <SlotTag
                 {slot}
-                label={slot === 'sat' ? 'Parcours' : slot.endsWith('_short') ? 'Courte' : 'Longue'}
+                label={isSingleRideSlot(slot)
+                  ? 'Parcours'
+                  : slot.endsWith('_short')
+                    ? 'Courte'
+                    : 'Longue'}
               />
             </span>
           </div>
@@ -452,6 +457,9 @@
   .desk-head .group {
     color: #fff;
     background: var(--bleu-profond);
+  }
+  .group.day-mon {
+    background: #0f766e;
   }
   .group.day-wed {
     background: #1d6fb8;

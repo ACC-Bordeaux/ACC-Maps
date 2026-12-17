@@ -106,7 +106,7 @@ body {
 
 /*
  * Slot colour codes (outside the brand palette, by design): the colour gives the day,
- * the fill gives the length. Wednesday = blue, Saturday = orange, Sunday = raspberry;
+ * the fill gives the length. Monday = teal, Wednesday = blue, Saturday = orange, Sunday = raspberry;
  * short = light fill, long = solid fill. Text always spells the slot out; colour is only a cue.
  * All text/background pairs pass 4.5:1.
  */
@@ -126,7 +126,12 @@ body {
   --slot-fg: #fff;
   --slot-border: #1d6fb8;
 }
-/* Saturday has a single ride: solid fill like a long one */
+/* Monday and Saturday have a single ride: solid fill like a long one (white on #0f766e: 5.5:1) */
+.slot-mon {
+  --slot-bg: #0f766e;
+  --slot-fg: #fff;
+  --slot-border: #0f766e;
+}
 .slot-sat {
   --slot-bg: #c04f0a;
   --slot-fg: #fff;

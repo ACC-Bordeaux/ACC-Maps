@@ -121,7 +121,7 @@ export function createGroupRideService(deps: {
       assertNotPast(targetFrom); // every copied date is on or after targetFrom
       const shift = daysBetween(from, targetFrom);
       if (shift === 0) throw new InvalidGroupRideError('La destination est identique à la source.');
-      // A shift that is not whole weeks would move a Saturday group ride onto another weekday
+      // A shift that is not whole weeks would move a group ride onto another weekday
       if (shift % 7 !== 0) {
         throw new InvalidGroupRideError(
           'Le décalage doit être un nombre entier de semaines (la destination doit tomber le même jour de la semaine).',

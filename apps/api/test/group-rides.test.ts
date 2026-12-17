@@ -6,6 +6,7 @@ import type { Discipline } from '@accmaps/shared';
 import { planAutofill, emptySlots } from '../src/group-rides/domain/autofill.js';
 import { createGroupRideService } from '../src/group-rides/application/group-ride-service.js';
 import type { GroupRideRepository, SlotAssignment } from '../src/group-rides/application/ports.js';
+import { rideGpxFileName } from '../src/group-rides/domain/group-ride.js';
 import {
   InvalidGroupRideError,
   GroupRideRouteNotFoundError,
@@ -59,10 +60,26 @@ describe('group ride service', () => {
   it('assigns a route to a slot on the right weekday', () => {
     const { repo, written } = fakeRepo({ 1: 'road' });
     const service = createGroupRideService({ repo, today });
+    service.setRoute('road', '2027-01-04', 'mon', 1); // Monday
     service.setRoute('road', '2027-01-06', 'wed_short', 1); // Wednesday
     service.setRoute('road', '2027-01-09', 'sat', 1); // Saturday
     service.setRoute('road', '2027-01-10', 'sun_short', 1); // Sunday
-    expect(written.map((w) => w.day)).toEqual(['wed', 'sat', 'sun']);
+    expect(written.map((w) => w.day)).toEqual(['mon', 'wed', 'sat', 'sun']);
+  });
+
+  it('names the GPX of a single-ride day without a length', () => {
+    expect(rideGpxFileName('2027-01-04', 'mon')).toBe('ACC_04012027.gpx');
+    expect(rideGpxFileName('2027-01-09', 'sat')).toBe('ACC_09012027.gpx');
+    expect(rideGpxFileName('2027-01-06', 'wed_short')).toBe('ACC_06012027_court.gpx');
+    expect(rideGpxFileName('2027-01-10', 'sun_long')).toBe('ACC_10012027_long.gpx');
+  });
+
+  it('only schedules the Monday slot on a Monday', () => {
+    const service = createGroupRideService({ repo: fakeRepo({ 1: 'road' }).repo, today });
+    expect(() => service.setRoute('road', '2027-01-05', 'mon', 1)).toThrow(InvalidGroupRideError);
+    expect(() => service.setRoute('road', '2027-01-04', 'wed_short', 1)).toThrow(
+      InvalidGroupRideError,
+    );
   });
 
   it('keeps Saturday and Sunday apart', () => {
@@ -236,6 +253,60 @@ describe('single Saturday ride migration', () => {
   });
 });
 
+describe('Monday ride migration', () => {
+  it('keeps the existing group rides and slots, and accepts the Monday day and slot', () => {
+    const before = mkdtempSync(join(tmpdir(), 'accmaps-mig-'));
+    for (const f of readdirSync(APP_MIGRATIONS_DIR).filter((f) => f < '0008')) {
+      copyFileSync(join(APP_MIGRATIONS_DIR, f), join(before, f));
+    }
+    const db = openDb(':memory:');
+    migrate(db, before);
+    rmSync(before, { recursive: true });
+    db.exec(
+      `INSERT INTO routes (name, discipline, slots, file_name, file_key, file_sha256, file_size,
+         distance_m, outbound_direction, is_loop, point_count, track, thumb, profile)
+       VALUES ('r', 'road', '[]', 'a.gpx', 'k', 's', 1, 1, 'N', 1, 1, '[]', '[]', '[]');
+       INSERT INTO group_rides (id, discipline, date, day) VALUES (7, 'road', '2027-01-06', 'wed'), (9, 'road', '2027-01-09', 'sat');
+       INSERT INTO group_ride_routes (group_ride_id, slot, route_id) VALUES (7, 'wed_short', 1), (7, 'wed_long', 1), (9, 'sat', 1);
+       INSERT INTO slack_settings (discipline, day, channel_id, channel_name, send_offset_days, send_time, template, updated_at)
+       VALUES ('road', 'sat', 'C1', 'c', 1, '18:00', 'Parcours : {parcours}', '2026-01-01T00:00:00Z');`,
+    );
+
+    // The same transaction as the real migration runner (foreign keys are on)
+    migrate(db, APP_MIGRATIONS_DIR);
+
+    expect(db.prepare('SELECT id, day FROM group_rides ORDER BY id').all()).toEqual([
+      { id: 7, day: 'wed' },
+      { id: 9, day: 'sat' },
+    ]);
+    // Dropping `group_rides` must not have cascaded into the slots
+    expect(
+      db.prepare('SELECT group_ride_id AS g, slot FROM group_ride_routes ORDER BY g, slot').all(),
+    ).toEqual([
+      { g: 7, slot: 'wed_long' },
+      { g: 7, slot: 'wed_short' },
+      { g: 9, slot: 'sat' },
+    ]);
+    expect(db.prepare('SELECT day, template FROM slack_settings').all()).toEqual([
+      { day: 'sat', template: 'Parcours : {parcours}' },
+    ]);
+
+    db.exec(
+      `INSERT INTO group_rides (discipline, date, day) VALUES ('road', '2027-01-04', 'mon');
+       INSERT INTO group_ride_routes (group_ride_id, slot, route_id)
+       VALUES ((SELECT id FROM group_rides WHERE day = 'mon'), 'mon', 1);
+       INSERT INTO slack_settings (discipline, day, channel_id, channel_name, send_offset_days, send_time, template, updated_at)
+       VALUES ('road', 'mon', 'C1', 'c', 1, '18:00', '{parcours}', '2026-01-01T00:00:00Z');`,
+    );
+    expect(() =>
+      db.exec(
+        `INSERT INTO group_rides (discipline, date, day) VALUES ('road', '2027-01-05', 'tue')`,
+      ),
+    ).toThrow();
+    db.close();
+  });
+});
+
 function gpx(lonShift: number): string {
   const pts = Array.from({ length: 60 }, (_, i) => {
     const a = (2 * Math.PI * i) / 59;
@@ -317,13 +388,16 @@ describe('group rides API', () => {
     expect(groupRides[0]!.routes.map((r) => r.route.id)).toEqual([b, b]);
     expect(await list('2027-02-01', '2027-02-28')).toEqual([]);
 
+    await put('mon', a, '2027-01-11');
+    expect((await list('2027-01-11', '2027-01-11')).map((o) => o.day)).toEqual(['mon']);
+    expect((await put('mon', a, '2027-01-12')).statusCode).toBe(400); // Tuesday
     await put('sat', a, '2027-01-09');
     await put('sun_long', a, '2027-01-10');
     expect((await list('2027-01-09', '2027-01-10')).map((o) => o.day)).toEqual(['sat', 'sun']);
 
     const usage = await api('/api/admin/group-rides/route-usage');
     expect((usage.json() as { usage: unknown[] }).usage).toEqual(
-      expect.arrayContaining([{ routeId: a, lastDate: '2027-01-10', upcomingCount: 2 }]),
+      expect.arrayContaining([{ routeId: a, lastDate: '2027-01-11', upcomingCount: 3 }]),
     );
 
     // clearing the last route removes the group ride
